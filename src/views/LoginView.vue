@@ -12,7 +12,7 @@ const formRef = ref()
 const loading = ref(false)
 const captcha = ref('')
 const form = reactive({
-  username: 'yonghuasong',
+  username: 'admin',
   password: '123456'
 })
 
@@ -72,7 +72,7 @@ async function submit() {
         </el-form>
 
         <p class="hint" style="text-align: center; margin-top: 14px">
-          演示账号：yonghuasong / 123456
+          演示账号：admin / 123456
         </p>
       </div>
       <p class="hint" style="text-align: center">

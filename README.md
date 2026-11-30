@@ -22,7 +22,7 @@ npm run dev           # 打开 http://localhost:5173
 > 用 pnpm（10/11）时需先执行 `pnpm approve-builds` 并允许 `esbuild`、`vue-demi` 的构建脚本，
 > 否则会报 `ERR_PNPM_IGNORED_BUILDS`；npm 无此问题。
 
-默认演示账号：`yonghuasong / 123456`（后端首次启动自动创建）。
+默认演示账号：`admin / 123456`（后端首次启动自动创建）。
 
 `npm run dev` 时 `/api` 会被代理到 `VITE_PROXY_TARGET`（默认 http://localhost:8080），
 所以前后端分端口也不用配跨域。
