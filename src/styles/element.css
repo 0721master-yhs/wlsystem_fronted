@@ -1,0 +1,62 @@
+/* Element Plus 主题覆盖：统一到 assets/ui.css 的设计令牌 */
+:root {
+  --el-color-primary: #1d6fb8;
+  --el-color-success: #2e9e5b;
+  --el-color-warning: #d08a24;
+  --el-color-danger: #ce453f;
+  --el-border-radius-base: 8px;
+  --el-font-size-base: 14px;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--c-primary);
+  --el-button-border-color: var(--c-primary);
+  --el-button-hover-bg-color: var(--c-primary-600);
+  --el-button-hover-border-color: var(--c-primary-600);
+  --el-button-active-bg-color: var(--c-primary-600);
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  box-shadow: 0 0 0 1px var(--c-border) inset;
+  border-radius: var(--r-md);
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--c-primary) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--c-primary) inset !important;
+}
+
+.el-table th.el-table__cell {
+  background: #fafbfd;
+  color: var(--c-text-2);
+  font-weight: 600;
+}
+
+.el-table td.el-table__cell,
+.el-table th.el-table__cell {
+  padding: 9px 0;
+}
+
+.el-card,
+.el-drawer {
+  --el-card-border-radius: 12px;
+}
+
+.el-drawer__header {
+  margin-bottom: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.el-message-box {
+  border-radius: 12px;
+}
