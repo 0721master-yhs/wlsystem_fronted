@@ -96,6 +96,18 @@ npm run preview       # 本地预览构建结果
 - 静态资源指向 `dist/`，`try_files $uri $uri/ /index.html;` 支持 history 路由；
 - `/api` 反向代理到后端服务（如 `proxy_pass http://127.0.0.1:8080;`）。
 
+## 团队
+
+| 姓名 | 角色 | GitHub |
+|---|---|---|
+| 雍华松 | 项目经理 / CCB 主席（后端，仓库所有者） | [@0721master-yhs](https://github.com/0721master-yhs) |
+| 黄德亮 | 系统分析师（后端，随访执行 / 用药管理） | [@xxiaoshuaii](https://github.com/xxiaoshuaii) |
+| 唐鑫 | 软件工程师（全栈，指标记录 / 预警干预） | [@sing799](https://github.com/sing799) |
+| 杨涛 | 测试工程师（前端，健康教育 / 前端公共层 / 测试） | [@1saber1111](https://github.com/1saber1111) |
+| 蒋齐洋 | 配置管理员（后端，公共基础 / 配置部署） | [@yangwenli291](https://github.com/yangwenli291) |
+
+分支约定：`main` 只放可演示版本（已加保护，必须走 PR），日常开发在 `dev`，个人用 `feature/Fx-xx-名称`。
+
 ## 常见问题
 
 - **登录报“网络异常”**：后端没起或端口不是 8080，检查 `.env.local` 里的 `VITE_PROXY_TARGET`。
