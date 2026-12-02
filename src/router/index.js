@@ -18,9 +18,15 @@ const routes = [
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
         meta: { title: '随访工作台' }
+      },
+      {
+        path: 'patients',
+        name: 'patients',
+        component: () => import('@/views/patient/PatientList.vue'),
+        meta: { title: '健康档案' }
       }
-      // 各模块页面在此追加，例如：
-      // { path: 'patients', name: 'patients', component: () => import('@/views/patient/PatientList.vue') }
+      // 其余模块页面在此追加，例如：
+      // { path: 'metrics', name: 'metrics', component: () => import('@/views/metrics/MetricList.vue') }
     ]
   },
   {
