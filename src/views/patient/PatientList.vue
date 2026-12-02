@@ -1,8 +1,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPatientsApi } from '@/api/patient'
+import PatientFormDrawer from './PatientFormDrawer.vue'
 
+const route = useRoute()
+const router = useRouter()
+const formVisible = ref(false)
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
@@ -86,7 +91,22 @@ function notReady(what) {
   ElMessage.info(`${what}将在下一步实现`)
 }
 
-onMounted(load)
+function openCreate() {
+  formVisible.value = true
+}
+
+function onCreated(data) {
+  ElMessage.success(`已建档：${data.name}（${data.patientNo}）`)
+  query.value.page = 1
+  load()
+}
+
+onMounted(() => {
+  load()
+  if (route.query.new === '1') {
+    formVisible.value = true
+  }
+})
 </script>
 
 <template>
@@ -98,7 +118,7 @@ onMounted(load)
     </div>
     <div class="spacer" />
     <button class="btn" @click="notReady('导出')">导出</button>
-    <button class="btn btn-primary" @click="notReady('新建档案表单')">＋ 新建档案</button>
+    <button class="btn btn-primary" @click="openCreate">＋ 新建档案</button>
   </div>
 
   <div class="card">
@@ -187,6 +207,8 @@ onMounted(load)
       <button :disabled="query.page >= totalPages" @click="goPage(query.page + 1)">›</button>
     </div>
   </div>
+
+  <PatientFormDrawer v-model="formVisible" @created="onCreated" />
 </template>
 
 <style scoped>
