@@ -4,10 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPatientsApi } from '@/api/patient'
 import PatientFormDrawer from './PatientFormDrawer.vue'
+import PatientDetailDrawer from './PatientDetailDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
 const formVisible = ref(false)
+const detailVisible = ref(false)
+const detailId = ref(null)
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
@@ -91,6 +94,11 @@ function notReady(what) {
   ElMessage.info(`${what}将在下一步实现`)
 }
 
+function openDetail(row) {
+  detailId.value = row.id
+  detailVisible.value = true
+}
+
 function openCreate() {
   formVisible.value = true
 }
@@ -105,6 +113,10 @@ onMounted(() => {
   load()
   if (route.query.new === '1') {
     formVisible.value = true
+  }
+  if (route.query.detail) {
+    detailId.value = Number(route.query.detail)
+    detailVisible.value = true
   }
 })
 </script>
@@ -184,7 +196,7 @@ onMounted(() => {
             <td class="muted">—</td>
             <td><span class="tag" :class="statusClass(row.status)"><span class="dot" />{{ row.status }}</span></td>
             <td class="actions">
-              <a href="javascript:void(0)" @click="notReady('档案详情')">详情</a>
+              <a href="javascript:void(0)" @click="openDetail(row)">详情</a>
               <a href="javascript:void(0)" @click="notReady('发起随访')">随访</a>
               <a href="javascript:void(0)" @click="notReady('编辑')">编辑</a>
             </td>
@@ -209,6 +221,7 @@ onMounted(() => {
   </div>
 
   <PatientFormDrawer v-model="formVisible" @created="onCreated" />
+  <PatientDetailDrawer v-model="detailVisible" :patient-id="detailId" />
 </template>
 
 <style scoped>
