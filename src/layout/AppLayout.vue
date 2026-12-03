@@ -18,6 +18,7 @@ const menus = [
       { key: 'plans', label: '随访计划' },
       { key: 'tasks', label: '随访任务' },
       { key: 'medication', label: '用药管理', route: '/medication' },
+      { key: 'medication-reminder', label: '用药提醒', route: '/medication-reminder' },
       { key: 'alerts', label: '预警干预' },
       { key: 'education', label: '健康教育' }
     ]

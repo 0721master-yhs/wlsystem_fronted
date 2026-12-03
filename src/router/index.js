@@ -24,6 +24,12 @@ const routes = [
         name: 'medication',
         component: () => import('@/views/medication/MedicationView.vue'),
         meta: { title: '用药管理' }
+      },
+      {
+        path: 'medication-reminder',
+        name: 'medication-reminder',
+        component: () => import('@/views/medication/ReminderView.vue'),
+        meta: { title: '用药提醒设置' }
       }
       // 各模块页面在此追加，例如：
       // { path: 'patients', name: 'patients', component: () => import('@/views/patient/PatientList.vue') }
