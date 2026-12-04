@@ -20,6 +20,12 @@ const routes = [
         meta: { title: '随访工作台' }
       },
       {
+        path: 'medication',
+        name: 'medication',
+        component: () => import('@/views/medication/MedicationView.vue'),
+        meta: { title: '用药管理' }
+      },
+      {
         path: 'patients',
         name: 'patients',
         component: () => import('@/views/patient/PatientList.vue'),
