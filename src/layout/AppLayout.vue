@@ -13,7 +13,7 @@ const menus = [
     group: '临床业务',
     items: [
       { key: 'dashboard', label: '随访工作台', route: '/dashboard' },
-      { key: 'patients', label: '健康档案' },
+      { key: 'patients', label: '健康档案', route: '/patients' },
       { key: 'metrics', label: '指标记录' },
       { key: 'plans', label: '随访计划' },
       { key: 'tasks', label: '随访任务' },
@@ -32,7 +32,10 @@ const menus = [
   }
 ]
 
-const activeKey = computed(() => (route.path.includes('dashboard') ? 'dashboard' : route.name))
+const activeKey = computed(() => {
+  const hit = menus.flatMap((g) => g.items).find((i) => i.route && i.route === route.path)
+  return hit ? hit.key : route.name
+})
 
 function setFont(size) {
   document.documentElement.setAttribute('data-font', size)

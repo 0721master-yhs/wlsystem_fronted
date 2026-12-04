@@ -24,9 +24,15 @@ const routes = [
         name: 'medication',
         component: () => import('@/views/medication/MedicationView.vue'),
         meta: { title: '用药管理' }
+      },
+      {
+        path: 'patients',
+        name: 'patients',
+        component: () => import('@/views/patient/PatientList.vue'),
+        meta: { title: '健康档案' }
       }
-      // 各模块页面在此追加，例如：
-      // { path: 'patients', name: 'patients', component: () => import('@/views/patient/PatientList.vue') }
+      // 其余模块页面在此追加，例如：
+      // { path: 'metrics', name: 'metrics', component: () => import('@/views/metrics/MetricList.vue') }
     ]
   },
   {
