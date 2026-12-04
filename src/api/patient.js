@@ -14,3 +14,18 @@ export function getPatientApi(id) {
 export function createPatientApi(data) {
   return request.post('/patients', data)
 }
+
+/** 患者已登记病种（F1-02） */
+export function listPatientDiseasesApi(id) {
+  return request.get(`/patients/${id}/diseases`)
+}
+
+/** 登记病种：{ diseaseId, confirmedAt, complication }，返回登记后的完整列表 */
+export function addPatientDiseaseApi(id, data) {
+  return request.post(`/patients/${id}/diseases`, data)
+}
+
+/** 取消病种登记，返回剩余列表 */
+export function removePatientDiseaseApi(id, diseaseId) {
+  return request.delete(`/patients/${id}/diseases/${diseaseId}`)
+}
