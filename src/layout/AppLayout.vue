@@ -19,7 +19,7 @@ const menus = [
       { key: 'tasks', label: '随访任务' },
       { key: 'medication', label: '用药管理' },
       { key: 'alerts', label: '预警干预' },
-      { key: 'education', label: '健康教育' }
+      { key: 'education', label: '健康教育', route: '/education' }
     ]
   },
   {
