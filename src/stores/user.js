@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { getMeApi, loginApi, logoutApi } from '@/api/auth'
 import { clearToken, getToken, setToken } from '@/utils/auth'
+import { hasPermission } from '@/mock'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
@@ -10,7 +11,11 @@ export const useUserStore = defineStore('user', {
   getters: {
     isLogin: (state) => Boolean(state.token),
     displayName: (state) => state.user?.name || '未登录',
-    role: (state) => state.user?.role || ''
+    role: (state) => state.user?.role || '',
+    roleName: (state) => state.user?.roleName || state.user?.role || '',
+    permissions: (state) => state.user?.permissions || [],
+    /** 用法：userStore.hasPerm('edu:push') / userStore.hasPerm(['a', 'b'])（满足其一即可） */
+    hasPerm: (state) => (perm) => hasPermission(state.user?.permissions, perm)
   },
   actions: {
     async login(form) {
