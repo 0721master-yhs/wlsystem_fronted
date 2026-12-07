@@ -64,7 +64,7 @@ const routes = [
       {
         path: 'education',
         name: 'education',
-        component: placeholder,
+        component: () => import('@/views/education/EducationList.vue'),
         meta: { title: '健康教育' }
       },
       // ===== 系统设置（仅管理员） =====
