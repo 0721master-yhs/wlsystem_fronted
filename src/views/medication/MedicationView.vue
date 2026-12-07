@@ -1,8 +1,9 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createMedication, pageMedications, patientOptions, updateMedication } from '@/api/medication'
+import { calcAdherence, createAdherence, pageAdherences } from '@/api/medicationAdherence'
 
 const router = useRouter()
 
@@ -140,6 +141,70 @@ function goReminder(row) {
   router.push({ path: '/medication-reminder', query: { patientId: row.patientId } })
 }
 
+/* ---------------- 依从性记录（F5-03） ---------------- */
+const levelTags = { 规律: 'tag-low', 间断: 'tag-mid', 不服药: 'tag-high' }
+
+const adhVisible = ref(false)
+const adhSaving = ref(false)
+const adhCalcLoading = ref(false)
+const adhForm = reactive({ medicationId: null, missedCount: 0, stopFlag: false, missedDetail: '' })
+const adhTarget = ref(null)
+const adhCalc = ref(null)
+const adhHistory = ref([])
+
+function openAdherence(row) {
+  adhTarget.value = row
+  Object.assign(adhForm, { medicationId: row.id, missedCount: 0, stopFlag: false, missedDetail: '' })
+  adhHistory.value = []
+  adhVisible.value = true
+  loadCalc()
+  loadAdhHistory()
+}
+
+async function loadCalc() {
+  adhCalcLoading.value = true
+  try {
+    adhCalc.value = await calcAdherence({
+      medicationId: adhForm.medicationId,
+      missedCount: adhForm.missedCount,
+      stopFlag: adhForm.stopFlag
+    })
+  } finally {
+    adhCalcLoading.value = false
+  }
+}
+
+watch(adhForm, () => {
+  if (adhVisible.value) loadCalc()
+})
+
+async function loadAdhHistory() {
+  const data = await pageAdherences({ medicationId: adhForm.medicationId, size: 10 })
+  adhHistory.value = data.list || []
+}
+
+async function saveAdherence() {
+  if (adhForm.missedCount === null || adhForm.missedCount < 0) {
+    ElMessage.warning('请填写漏服次数')
+    return
+  }
+  adhSaving.value = true
+  try {
+    await createAdherence({
+      medicationId: adhForm.medicationId,
+      missedCount: adhForm.missedCount,
+      stopFlag: adhForm.stopFlag,
+      missedDetail: adhForm.missedDetail || null
+    })
+    ElMessage.success('已记录依从性并回写用药登记等级')
+    adhVisible.value = false
+    load()
+    loadAdhHistory()
+  } finally {
+    adhSaving.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -198,6 +263,7 @@ onMounted(load)
             <td class="actions">
               <a href="javascript:void(0)" @click="openEdit(row)">编辑登记</a>
               <a href="javascript:void(0)" @click="goReminder(row)">提醒设置</a>
+              <a href="javascript:void(0)" @click="openAdherence(row)">依从性</a>
             </td>
           </tr>
           <tr v-if="!loading && list.length === 0">
@@ -278,6 +344,83 @@ onMounted(load)
     <template #footer>
       <button class="btn" @click="dialogVisible = false">取消</button>
       <button class="btn btn-primary" :disabled="saving" @click="save">保存</button>
+    </template>
+  </el-dialog>
+
+  <el-dialog v-model="adhVisible" title="服药依从性记录" width="560px">
+    <div v-if="adhTarget" class="hint" style="margin-bottom:12px">
+      {{ adhTarget.patientName }} · {{ adhTarget.drugName }} {{ adhTarget.dosage }} {{ adhTarget.freq }} · 随访时记录近 1 个月漏服、自行停药等情况，系统按规则计算依从性等级。
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="card-body" style="padding:10px 12px">
+        <template v-if="adhCalc">
+          <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+            <span class="tag" :class="levelTags[adhCalc.suggestedLevel] || 'tag-plain'">
+              <span class="dot" />建议等级：{{ adhCalc.suggestedLevel }}
+            </span>
+            <span class="hint">
+              近 30 天提醒确认率：
+              <b v-if="adhCalc.confirmRate30d !== null">{{ adhCalc.confirmRate30d }}%</b>
+              <span v-else>暂无数据</span>
+              （{{ adhCalc.reminderConfirmed30d }}/{{ adhCalc.reminderTotal30d }} 条）
+            </span>
+          </div>
+          <div class="hint" style="margin-top:6px">计算依据：{{ adhCalc.ruleBasis }}</div>
+        </template>
+        <span v-else-if="adhCalcLoading" class="hint">规则计算中…</span>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px">
+      <div class="field" style="flex:1">
+        <label>近 30 天漏服次数<span class="req">*</span></label>
+        <el-input-number v-model="adhForm.missedCount" :min="0" :max="999" style="width: 100%" />
+      </div>
+      <div class="field" style="flex:1">
+        <label>是否自行停药<span class="req">*</span></label>
+        <el-switch v-model="adhForm.stopFlag" active-text="自行停药" inactive-text="未停药" />
+      </div>
+    </div>
+    <div class="field">
+      <label>漏服/停药情况描述</label>
+      <el-input
+        v-model="adhForm.missedDetail"
+        type="textarea"
+        :rows="2"
+        maxlength="128"
+        show-word-limit
+        placeholder="如：近 1 月漏服 3 次，多为晚间剂量；未自行停药"
+      />
+    </div>
+
+    <div v-if="adhHistory.length" style="margin-top:6px">
+      <div class="hint" style="margin-bottom:6px">近 10 次记录</div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>记录日期</th><th>漏服次数</th><th>自行停药</th><th>等级</th><th>计算依据</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="h in adhHistory" :key="h.id">
+              <td class="num">{{ h.recordDate }}</td>
+              <td class="num">{{ h.missedCount }}</td>
+              <td>{{ h.stopFlag ? '是' : '否' }}</td>
+              <td>
+                <span class="tag" :class="levelTags[h.levelResult] || 'tag-plain'">
+                  <span class="dot" />{{ h.levelResult }}
+                </span>
+              </td>
+              <td class="hint">{{ h.ruleBasis }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <template #footer>
+      <button class="btn" @click="adhVisible = false">取消</button>
+      <button class="btn btn-primary" :disabled="adhSaving || adhCalcLoading" @click="saveAdherence">保存记录</button>
     </template>
   </el-dialog>
 </template>
