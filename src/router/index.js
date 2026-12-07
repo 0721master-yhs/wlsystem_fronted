@@ -40,7 +40,7 @@ const routes = [
       {
         path: 'plans',
         name: 'plans',
-        component: placeholder,
+        component: () => import('@/views/followup/PlanList.vue'),
         meta: { title: '随访计划' }
       },
       {
