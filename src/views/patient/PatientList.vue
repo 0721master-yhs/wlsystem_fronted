@@ -221,7 +221,7 @@ onMounted(() => {
   </div>
 
   <PatientFormDrawer v-model="formVisible" @created="onCreated" />
-  <PatientDetailDrawer v-model="detailVisible" :patient-id="detailId" />
+  <PatientDetailDrawer v-model="detailVisible" :patient-id="detailId" @changed="load" />
 </template>
 
 <style scoped>
