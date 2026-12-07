@@ -54,3 +54,8 @@ export function pushMaterialApi(data) {
 export function pushMonthCountApi() {
   return request.get('/edu/push/month-count')
 }
+
+/** 宣教效果评估（F7-05）：以最早推送时间为锚点，输出推送前后各 3 个月达标率与差值 */
+export function materialEffectApi(materialId) {
+  return request.get('/edu/effect', { params: { materialId } })
+}

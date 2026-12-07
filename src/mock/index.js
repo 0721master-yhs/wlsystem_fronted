@@ -8,7 +8,7 @@
  *  3. 权限串口径为「模块:动作」，如 edu:push、patient:edit，'*' 表示全部权限。
  */
 
-export const USE_AUTH_MOCK = true
+export const USE_AUTH_MOCK = false
 
 export const ROLE = {
   ADMIN: 'admin',
