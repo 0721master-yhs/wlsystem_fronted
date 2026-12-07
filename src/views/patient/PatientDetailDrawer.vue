@@ -11,6 +11,7 @@ import {
   removePatientDiseaseApi
 } from '@/api/patient'
 import { listDiseasesApi } from '@/api/meta'
+import PatientFamilySection from './PatientFamilySection.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -294,6 +295,8 @@ watch(
           {{ log.fromLevel }}→{{ log.toLevel }}（{{ log.createdAt }}，{{ log.operator }}）
         </span>
       </div>
+
+      <PatientFamilySection :patient-id="props.patientId" @changed="reloadAll" />
 
       <!-- F1-02 病种 -->
       <div class="section-head">

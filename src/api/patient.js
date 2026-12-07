@@ -44,3 +44,23 @@ export function confirmRiskLevelApi(id, data) {
 export function getRiskLogsApi(id) {
   return request.get(`/patients/${id}/risk-logs`)
 }
+
+/** 家属列表（F1-04） */
+export function listFamiliesApi(id) {
+  return request.get(`/patients/${id}/families`)
+}
+
+/** 新增家属：{ name, relation, phone, isCaregiver, authorized, remark } */
+export function addFamilyApi(id, data) {
+  return request.post(`/patients/${id}/families`, data)
+}
+
+/** 修改家属授权 / 联系方式 */
+export function updateFamilyApi(id, familyId, data) {
+  return request.put(`/patients/${id}/families/${familyId}`, data)
+}
+
+/** 删除家属 */
+export function removeFamilyApi(id, familyId) {
+  return request.delete(`/patients/${id}/families/${familyId}`)
+}
