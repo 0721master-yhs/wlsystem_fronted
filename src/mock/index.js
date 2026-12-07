@@ -13,17 +13,22 @@ export const USE_AUTH_MOCK = true
 export const ROLE = {
   ADMIN: 'admin',
   DOCTOR: 'doctor',
-  NURSE: 'nurse'
+  NURSE: 'nurse',
+  PH: 'ph'
 }
 
 export const ROLE_LABELS = {
   admin: '管理员',
   doctor: '家庭医生',
-  nurse: '护士'
+  nurse: '护士',
+  ph: '公卫'
 }
 
-/** 各角色权限字典（demo 口径，待与蒋齐洋的后端权限字典对齐） */
-const ROLE_PERMS = {
+/**
+ * 各角色权限字典（demo 口径，待与蒋齐洋的后端权限字典对齐）。
+ * 同时作为 stores/user.js 的兜底映射：后端 UserVO 暂无 permissions 字段时按角色取此表（bug 002）。
+ */
+export const ROLE_PERMS = {
   admin: ['*'],
   doctor: [
     'patient:view', 'patient:edit', 'patient:layer',
@@ -43,6 +48,14 @@ const ROLE_PERMS = {
     'alert:view',
     'edu:view', 'edu:push',
     'board:view'
+  ],
+  ph: [
+    'patient:view',
+    'task:view',
+    'metric:view', 'metric:edit',
+    'alert:view',
+    'edu:view', 'edu:push',
+    'board:view'
   ]
 }
 
@@ -52,7 +65,9 @@ export const MOCK_USERS = [
   { username: 'jiangqiyang', password: '123456', name: '蒋齐洋', role: ROLE.ADMIN, permissions: ROLE_PERMS.admin },
   { username: 'huangdeliang', password: '123456', name: '黄德亮', role: ROLE.DOCTOR, permissions: ROLE_PERMS.doctor },
   { username: 'tangxin', password: '123456', name: '唐鑫', role: ROLE.NURSE, permissions: ROLE_PERMS.nurse },
-  { username: 'yangtao', password: '123456', name: '杨涛', role: ROLE.NURSE, permissions: ROLE_PERMS.nurse }
+  { username: 'yangtao', password: '123456', name: '杨涛', role: ROLE.NURSE, permissions: ROLE_PERMS.nurse },
+  // 公卫（PH）演示账号，供 mock 模式验证 bug 003；真实模式走后端 PH 账号
+  { username: 'ph', password: '123456', name: '公卫演示', role: ROLE.PH, permissions: ROLE_PERMS.ph }
 ]
 
 function toUser(record) {
