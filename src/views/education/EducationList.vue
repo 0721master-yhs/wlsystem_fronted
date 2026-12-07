@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { message } from '@/utils/message'
+import StatCard from '@/components/StatCard.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import {
   deleteMaterialApi,
   listMaterialsApi,
@@ -32,9 +34,14 @@ const query = ref({
 const typeOptions = ['图文', '音频', '问答']
 const statusOptions = ['草稿', '待审核', '已发布']
 
-/** 角色判断：新建/编辑限护士(NURSE)与公卫(PH)；审核发布限医生(DOCTOR)及以上 */
-const canEdit = computed(() => ['NURSE', 'PH', 'ADMIN'].includes(userStore.role))
-const canReview = computed(() => ['DOCTOR', 'ADMIN'].includes(userStore.role))
+/**
+ * 角色判断（大小写无关）：新建/编辑限护士(nurse)与公卫(ph)；
+ * 审核发布限医生(doctor)及以上。mock 与真实后端的角色大小写差异
+ * 在此统一转小写，等公共层适配层修正后依然兼容。
+ */
+const role = computed(() => (userStore.role || '').toLowerCase())
+const canEdit = computed(() => ['nurse', 'ph', 'admin'].includes(role.value))
+const canReview = computed(() => ['doctor', 'admin'].includes(role.value))
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / query.value.size)))
 const pageNumbers = computed(() => {
@@ -133,47 +140,35 @@ function openPreview(row) {
 
 // ---------------- 状态流转 ----------------
 async function onSubmit(row) {
-  try {
-    await ElMessageBox.confirm(`将「${row.title}」提交审核？提交后由医生审核发布。`, '提交审核')
-    await submitMaterialApi(row.id)
-    ElMessage.success('已提交审核')
-    load()
-    loadSummary()
-  } catch (e) {
-    // 取消或失败不处理
-  }
+  if (!(await message.confirm(`将「${row.title}」提交审核？提交后由医生审核发布。`, '提交审核'))) return
+  await submitMaterialApi(row.id)
+  message.success('已提交审核')
+  load()
+  loadSummary()
 }
 
 async function onPublish(row) {
-  try {
-    await ElMessageBox.confirm(`审核「${row.title}」并发布？发布后可推送给适用病种的在管患者。`, '审核发布')
-    await publishMaterialApi(row.id)
-    ElMessage.success('已审核发布')
-    load()
-    loadSummary()
-  } catch (e) {
-    // 取消或失败不处理
-  }
+  if (!(await message.confirm(`审核「${row.title}」并发布？发布后可推送给适用病种的在管患者。`, '审核发布'))) return
+  await publishMaterialApi(row.id)
+  message.success('已审核发布')
+  load()
+  loadSummary()
 }
 
 async function onDelete(row) {
-  try {
-    await ElMessageBox.confirm(`确认删除「${row.title}」？删除后不可恢复。`, '删除资料', { type: 'warning' })
-    await deleteMaterialApi(row.id)
-    ElMessage.success('已删除')
-    load()
-    loadSummary()
-  } catch (e) {
-    // 取消或失败不处理
-  }
+  if (!(await message.confirm(`确认删除「${row.title}」？删除后不可恢复。`, '删除资料'))) return
+  await deleteMaterialApi(row.id)
+  message.success('已删除')
+  load()
+  loadSummary()
 }
 
 function onPush(row) {
   if (row.publishStatus !== '已发布') {
-    ElMessage.warning('草稿 / 待审核资料不可推送，请先审核发布')
+    message.warning('草稿 / 待审核资料不可推送，请先审核发布')
     return
   }
-  ElMessage.info('推送功能随 F7-03 按病种推送提供')
+  message.info('推送功能随 F7-03 按病种推送提供')
 }
 
 onMounted(async () => {
@@ -200,26 +195,11 @@ onMounted(async () => {
   </div>
 
   <div class="grid g4">
-    <div class="stat">
-      <div class="label">资料总数</div>
-      <div class="value">{{ summary ? summary.total : '—' }}<small>篇</small></div>
-      <div class="foot" v-if="summary">图文 {{ summary.imageTextCount }} · 音频 {{ summary.audioCount }} · 问答 {{ summary.qaCount }}</div>
-    </div>
-    <div class="stat">
-      <div class="label">本月推送</div>
-      <div class="value">0<small>人次</small></div>
-      <div class="foot">推送功能随 F7-03 提供</div>
-    </div>
-    <div class="stat">
-      <div class="label">待审核</div>
-      <div class="value">{{ summary ? summary.pendingReviewCount : '—' }}<small>篇</small></div>
-      <div class="foot">审核发布由医生及以上操作</div>
-    </div>
-    <div class="stat">
-      <div class="label">宣教后达标率</div>
-      <div class="value">—<small>%</small></div>
-      <div class="foot">效果评估随 F7-05 提供</div>
-    </div>
+    <StatCard label="资料总数" :value="summary ? summary.total : '—'" unit="篇"
+              :foot="summary ? `图文 ${summary.imageTextCount} · 音频 ${summary.audioCount} · 问答 ${summary.qaCount}` : ''" />
+    <StatCard label="本月推送" value="0" unit="人次" foot="推送功能随 F7-03 提供" />
+    <StatCard label="待审核" :value="summary ? summary.pendingReviewCount : '—'" unit="篇" foot="审核发布由医生及以上操作" />
+    <StatCard label="宣教后达标率" value="—" unit="%" foot="效果评估随 F7-05 提供" />
   </div>
 
   <div class="card">
@@ -273,11 +253,7 @@ onMounted(async () => {
           </tr>
           <tr v-else-if="rows.length === 0">
             <td colspan="7">
-              <div class="empty">
-                <div class="box">◌</div>
-                <div>没有符合条件的资料</div>
-                <div class="hint">换个筛选条件，或新建一篇资料</div>
-              </div>
+              <EmptyState type="no-search" description="没有符合条件的资料，换个筛选条件，或新建一篇资料" />
             </td>
           </tr>
           <tr v-for="row in rows" v-else :key="row.id">

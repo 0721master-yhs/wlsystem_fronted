@@ -1,5 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getToken } from '@/utils/auth'
+import { ElMessage } from 'element-plus'
+import { getToken, clearToken } from '@/utils/auth'
+import { useUserStore } from '@/stores/user'
+
+/** 未开发模块的占位页：负责人交付后替换为真实页面组件 */
+const placeholder = () => import('@/components/PagePlaceholder.vue')
 
 const routes = [
   {
@@ -25,14 +30,62 @@ const routes = [
         component: () => import('@/views/patient/PatientList.vue'),
         meta: { title: '健康档案' }
       },
+      // ===== 以下为各模块占位路由，meta.roles 用于角色校验 =====
+      {
+        path: 'metrics',
+        name: 'metrics',
+        component: placeholder,
+        meta: { title: '指标记录' }
+      },
+      {
+        path: 'plans',
+        name: 'plans',
+        component: placeholder,
+        meta: { title: '随访计划' }
+      },
+      {
+        path: 'tasks',
+        name: 'tasks',
+        component: placeholder,
+        meta: { title: '随访任务' }
+      },
+      {
+        path: 'medication',
+        name: 'medication',
+        component: placeholder,
+        meta: { title: '用药管理' }
+      },
+      {
+        path: 'alerts',
+        name: 'alerts',
+        component: placeholder,
+        meta: { title: '预警干预' }
+      },
       {
         path: 'education',
         name: 'education',
         component: () => import('@/views/education/EducationList.vue'),
         meta: { title: '健康教育' }
+      },
+      // ===== 系统设置（仅管理员） =====
+      {
+        path: 'admin',
+        name: 'admin',
+        component: placeholder,
+        meta: { title: '用户与角色', roles: ['admin'] }
+      },
+      {
+        path: 'admin/dict',
+        name: 'dict',
+        component: placeholder,
+        meta: { title: '数据字典', roles: ['admin'] }
+      },
+      {
+        path: 'admin/rule',
+        name: 'rule',
+        component: placeholder,
+        meta: { title: '预警规则', roles: ['admin'] }
       }
-      // 其余模块页面在此追加，例如：
-      // { path: 'metrics', name: 'metrics', component: () => import('@/views/metrics/MetricList.vue') }
     ]
   },
   {
@@ -48,12 +101,34 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   document.title = to.meta.title ? `${to.meta.title} · 慢病管理与随访平台` : '慢病管理与随访平台'
+
   if (to.meta.public) return true
+
+  // 1) 无 token：跳登录页，登录后回跳
   if (!getToken()) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
+
+  // 2) 有 token 但用户信息未加载（刷新页面场景）：先拉取，失败回登录
+  const userStore = useUserStore()
+  if (!userStore.user) {
+    try {
+      await userStore.fetchMe()
+    } catch (e) {
+      clearToken()
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+  }
+
+  // 3) 角色校验：meta.roles 为空表示所有登录角色可访问；无权跳回工作台
+  const roles = to.meta.roles
+  if (Array.isArray(roles) && roles.length > 0 && !roles.includes(userStore.role)) {
+    ElMessage.warning('当前角色无权访问该页面，已返回工作台')
+    return { path: '/dashboard' }
+  }
+
   return true
 })
 

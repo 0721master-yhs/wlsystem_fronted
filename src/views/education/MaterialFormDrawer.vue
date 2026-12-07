@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { message } from '@/utils/message'
 import { createMaterialApi, updateMaterialApi } from '@/api/edu'
 import { listDiseasesApi } from '@/api/meta'
 
@@ -63,11 +63,11 @@ watch(visible, (open) => {
 
 async function submit() {
   if (!form.title.trim()) {
-    ElMessage.warning('请输入资料标题')
+    message.warning('请输入资料标题')
     return
   }
   if (!form.diseaseId) {
-    ElMessage.warning('请选择适用病种')
+    message.warning('请选择适用病种')
     return
   }
   saving.value = true
@@ -82,7 +82,7 @@ async function submit() {
     const data = isEdit.value
       ? await updateMaterialApi(props.material.id, payload)
       : await createMaterialApi(payload)
-    ElMessage.success(isEdit.value ? '资料已保存' : '资料已存为草稿')
+    message.success(isEdit.value ? '资料已保存' : '资料已存为草稿')
     visible.value = false
     emit('saved', data)
   } catch (e) {
