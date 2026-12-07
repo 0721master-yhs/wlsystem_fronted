@@ -8,11 +8,13 @@ import {
   listMaterialsApi,
   materialSummaryApi,
   publishMaterialApi,
+  pushMonthCountApi,
   submitMaterialApi
 } from '@/api/edu'
 import { listDiseasesApi } from '@/api/meta'
 import { useUserStore } from '@/stores/user'
 import MaterialFormDrawer from './MaterialFormDrawer.vue'
+import PushDialog from './PushDialog.vue'
 
 const userStore = useUserStore()
 
@@ -21,6 +23,7 @@ const rows = ref([])
 const total = ref(0)
 const summary = ref(null)
 const diseases = ref([])
+const pushCount = ref(null)
 
 const query = ref({
   page: 1,
@@ -110,6 +113,10 @@ function changeSize(size) {
   load()
 }
 
+// ---------------- 推送（F7-03） ----------------
+const pushVisible = ref(false)
+const pushRow = ref(null)
+
 // ---------------- 新建 / 编辑抽屉 ----------------
 const formVisible = ref(false)
 const editingRow = ref(null)
@@ -168,7 +175,20 @@ function onPush(row) {
     message.warning('草稿 / 待审核资料不可推送，请先审核发布')
     return
   }
-  message.info('推送功能随 F7-03 按病种推送提供')
+  pushRow.value = row
+  pushVisible.value = true
+}
+
+function onPushed() {
+  loadMonthCount()
+}
+
+async function loadMonthCount() {
+  try {
+    pushCount.value = await pushMonthCountApi()
+  } catch (e) {
+    pushCount.value = null
+  }
 }
 
 onMounted(async () => {
@@ -180,6 +200,7 @@ onMounted(async () => {
     .catch(() => (diseases.value = []))
   load()
   loadSummary()
+  loadMonthCount()
 })
 </script>
 
@@ -197,7 +218,7 @@ onMounted(async () => {
   <div class="grid g4">
     <StatCard label="资料总数" :value="summary ? summary.total : '—'" unit="篇"
               :foot="summary ? `图文 ${summary.imageTextCount} · 音频 ${summary.audioCount} · 问答 ${summary.qaCount}` : ''" />
-    <StatCard label="本月推送" value="0" unit="人次" foot="推送功能随 F7-03 提供" />
+    <StatCard label="本月推送" :value="pushCount === null ? '—' : pushCount" unit="人次" foot="按资料适用病种推送给在管患者" />
     <StatCard label="待审核" :value="summary ? summary.pendingReviewCount : '—'" unit="篇" foot="审核发布由医生及以上操作" />
     <StatCard label="宣教后达标率" value="—" unit="%" foot="效果评估随 F7-05 提供" />
   </div>
@@ -292,6 +313,8 @@ onMounted(async () => {
   </div>
 
   <MaterialFormDrawer v-model="formVisible" :material="editingRow" @saved="onSaved" />
+
+  <PushDialog v-model="pushVisible" :material="pushRow" @pushed="onPushed" />
 
   <el-dialog v-model="previewVisible" :title="previewRow?.title" width="640px">
     <div class="preview-meta">
