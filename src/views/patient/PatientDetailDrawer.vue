@@ -12,6 +12,7 @@ import {
 } from '@/api/patient'
 import { listDiseasesApi } from '@/api/meta'
 import PatientFamilySection from './PatientFamilySection.vue'
+import PatientAccessSection from './PatientAccessSection.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -297,6 +298,8 @@ watch(
       </div>
 
       <PatientFamilySection :patient-id="props.patientId" @changed="reloadAll" />
+
+      <PatientAccessSection :patient-id="props.patientId" />
 
       <!-- F1-02 病种 -->
       <div class="section-head">

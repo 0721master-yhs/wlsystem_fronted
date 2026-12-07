@@ -5,7 +5,7 @@ export function listPatientsApi(params) {
   return request.get('/patients', { params })
 }
 
-/** 档案详情 */
+/** 档案详情（后端会做调阅校验并写调阅记录） */
 export function getPatientApi(id) {
   return request.get(`/patients/${id}`)
 }
@@ -63,4 +63,24 @@ export function updateFamilyApi(id, familyId, data) {
 /** 删除家属 */
 export function removeFamilyApi(id, familyId) {
   return request.delete(`/patients/${id}/families/${familyId}`)
+}
+
+/** 调阅权限检查（F1-05） */
+export function accessCheckApi(id) {
+  return request.get(`/patients/${id}/access-check`)
+}
+
+/** 申请跨团队调阅授权：{ purpose, hours } */
+export function grantAccessApi(id, data) {
+  return request.post(`/patients/${id}/access-grants`, data)
+}
+
+/** 授权记录 */
+export function listGrantsApi(id) {
+  return request.get(`/patients/${id}/access-grants`)
+}
+
+/** 调阅记录 */
+export function listAccessLogsApi(id) {
+  return request.get(`/patients/${id}/access-logs`)
 }
