@@ -3,7 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   addPatientDiseaseApi,
+  confirmRiskLevelApi,
   getPatientApi,
+  getRiskLogsApi,
+  getRiskSuggestionApi,
   listPatientDiseasesApi,
   removePatientDiseaseApi
 } from '@/api/patient'
@@ -23,6 +26,19 @@ const visible = computed({
 const loading = ref(false)
 const detail = ref(null)
 const diseaseList = ref([])
+
+// 风险分层（F1-03）
+const suggestion = ref(null)
+const suggestionLoading = ref(false)
+const riskLogs = ref([])
+const adjustVisible = ref(false)
+const adjusting = ref(false)
+const adjustFormRef = ref()
+const adjustForm = ref({ riskLevel: '', reason: '' })
+const adjustRules = {
+  riskLevel: [{ required: true, message: '请选择分层', trigger: 'change' }]
+}
+const levelOptions = ['低危', '中危', '高危', '极高危']
 
 // 登记病种弹窗
 const addVisible = ref(false)
@@ -51,15 +67,87 @@ async function loadDetail(id) {
   loading.value = true
   detail.value = null
   diseaseList.value = []
+  suggestion.value = null
+  riskLogs.value = []
   try {
     const [d, ds] = await Promise.all([getPatientApi(id), listPatientDiseasesApi(id)])
     detail.value = d
     diseaseList.value = ds || []
+    loadSuggestion(id)
+    loadLogs(id)
   } catch (e) {
     detail.value = null
   } finally {
     loading.value = false
   }
+}
+
+async function loadSuggestion(id) {
+  suggestionLoading.value = true
+  try {
+    suggestion.value = await getRiskSuggestionApi(id)
+  } catch (e) {
+    suggestion.value = null
+  } finally {
+    suggestionLoading.value = false
+  }
+}
+
+async function loadLogs(id) {
+  try {
+    riskLogs.value = (await getRiskLogsApi(id)) || []
+  } catch (e) {
+    riskLogs.value = []
+  }
+}
+
+async function adoptSuggestion() {
+  if (!suggestion.value) return
+  adjusting.value = true
+  try {
+    await confirmRiskLevelApi(props.patientId, { riskLevel: suggestion.value.suggestedLevel })
+    ElMessage.success(`已采纳建议：${suggestion.value.currentLevel} → ${suggestion.value.suggestedLevel}`)
+    await reloadAll()
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    adjusting.value = false
+  }
+}
+
+function openAdjust() {
+  adjustForm.value = {
+    riskLevel: detail.value?.riskLevel || '',
+    reason: ''
+  }
+  adjustVisible.value = true
+  adjustFormRef.value?.clearValidate?.()
+}
+
+async function submitAdjust() {
+  if (!adjustFormRef.value) return
+  await adjustFormRef.value.validate(async (valid) => {
+    if (!valid) return
+    adjusting.value = true
+    try {
+      await confirmRiskLevelApi(props.patientId, {
+        riskLevel: adjustForm.value.riskLevel,
+        reason: adjustForm.value.reason || null
+      })
+      ElMessage.success('分层已更新')
+      adjustVisible.value = false
+      await reloadAll()
+    } catch (e) {
+      // “与当前分层一致”“需填写调整原因”等提示由拦截器统一弹出
+    } finally {
+      adjusting.value = false
+    }
+  })
+}
+
+async function reloadAll() {
+  await loadDetail(props.patientId)
+  emit('changed')
 }
 
 async function loadDiseaseOptions() {
@@ -90,9 +178,9 @@ async function submitAdd() {
       })
       ElMessage.success('病种登记成功')
       addVisible.value = false
-      await refreshAfterChange()
+      await reloadAll()
     } catch (e) {
-      // 错误提示由 axios 拦截器统一处理
+      // 拦截器已提示
     } finally {
       adding.value = false
     }
@@ -112,16 +200,10 @@ async function removeDisease(row) {
   try {
     diseaseList.value = await removePatientDiseaseApi(props.patientId, row.diseaseId)
     ElMessage.success('已取消登记')
-    await refreshAfterChange()
+    await reloadAll()
   } catch (e) {
     // 拦截器已提示
   }
-}
-
-async function refreshAfterChange() {
-  // 病种变化会影响详情里的 diseaseNames 与列表的“慢病病种”列
-  detail.value = await getPatientApi(props.patientId)
-  emit('changed')
 }
 
 watch(
@@ -134,7 +216,7 @@ watch(
 </script>
 
 <template>
-  <el-drawer v-model="visible" title="档案详情" size="560px">
+  <el-drawer v-model="visible" title="档案详情" size="580px">
     <div v-if="loading" class="hint" style="padding: 24px; text-align: center">加载中…</div>
 
     <div v-else-if="!detail" class="hint" style="padding: 24px; text-align: center">未找到档案</div>
@@ -160,6 +242,60 @@ watch(
         <el-descriptions-item label="建档时间">{{ detail.createdAt || '—' }}</el-descriptions-item>
       </el-descriptions>
 
+      <!-- F1-03 风险分层 -->
+      <div class="section-head">
+        <h4>风险分层 <span class="hint">（F1-03 系统建议 · 医生确认）</span></h4>
+        <button class="btn btn-sm" @click="openAdjust">调整分层</button>
+      </div>
+
+      <div v-if="suggestionLoading" class="hint">评分中…</div>
+
+      <div v-else-if="suggestion" class="suggest-box">
+        <div class="suggest-line">
+          <span>当前 <b>{{ suggestion.currentLevel }}</b></span>
+          <span class="arrow">→</span>
+          <span>系统建议 <b :class="{ changed: !suggestion.sameAsCurrent }">{{ suggestion.suggestedLevel }}</b></span>
+          <span class="score">{{ suggestion.totalScore }} 分</span>
+        </div>
+
+        <table class="mini-table">
+          <thead>
+            <tr><th>维度</th><th>得分</th><th>依据</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="f in suggestion.factors" :key="f.name">
+              <td>{{ f.name }}</td>
+              <td class="num">{{ f.score }} / {{ f.weight }}</td>
+              <td class="hint">{{ f.detail }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div v-if="suggestion.missingData && suggestion.missingData.length" class="warn-line">
+          数据不全：{{ suggestion.missingData.join('、') }}，相关维度按 0 分计，建议补录后重新评估。
+        </div>
+
+        <div class="suggest-actions">
+          <button
+            v-if="!suggestion.sameAsCurrent"
+            class="btn btn-sm btn-primary"
+            :disabled="adjusting"
+            @click="adoptSuggestion"
+          >
+            采纳建议（→ {{ suggestion.suggestedLevel }}）
+          </button>
+          <span v-else class="hint">系统建议与当前分层一致</span>
+        </div>
+      </div>
+
+      <div v-if="riskLogs.length" class="log-line">
+        <span class="hint">最近变更：</span>
+        <span v-for="log in riskLogs.slice(0, 2)" :key="log.id" class="hint" style="margin-right: 10px">
+          {{ log.fromLevel }}→{{ log.toLevel }}（{{ log.createdAt }}，{{ log.operator }}）
+        </span>
+      </div>
+
+      <!-- F1-02 病种 -->
       <div class="section-head">
         <h4>慢病病种 <span class="hint">（F1-02 登记）</span></h4>
         <button class="btn btn-sm btn-primary" @click="openAdd">＋ 登记病种</button>
@@ -191,10 +327,36 @@ watch(
       </table>
 
       <div class="hint" style="margin-top: 12px">
-        调阅授权（F1-05）、风险分层建议（F1-03）将在后续功能中补充。
+        调阅授权（F1-05）将在后续功能中补充。
       </div>
     </div>
 
+    <!-- 调整分层弹窗 -->
+    <el-dialog v-model="adjustVisible" title="调整风险分层" width="440px" :close-on-click-modal="false">
+      <el-form ref="adjustFormRef" :model="adjustForm" :rules="adjustRules" label-width="80px">
+        <el-form-item label="分层" prop="riskLevel">
+          <el-select v-model="adjustForm.riskLevel" style="width: 100%">
+            <el-option v-for="l in levelOptions" :key="l" :label="l" :value="l" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="调整原因">
+          <el-input
+            v-model="adjustForm.reason"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="与系统建议不一致时必填，如：合并多种并发症，人工上调"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="adjustVisible = false">取消</el-button>
+        <el-button type="primary" :loading="adjusting" @click="submitAdjust">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 登记病种弹窗 -->
     <el-dialog v-model="addVisible" title="登记慢病病种" width="460px" :close-on-click-modal="false">
       <el-form ref="addFormRef" :model="addForm" :rules="addRules" label-width="88px">
         <el-form-item label="病种" prop="diseaseId">
@@ -266,6 +428,63 @@ watch(
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+}
+.suggest-box {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: 12px;
+  background: #fafcff;
+}
+.suggest-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.suggest-line .arrow {
+  color: var(--c-text-3);
+}
+.suggest-line .score {
+  margin-left: auto;
+  color: var(--c-text-2);
+  font-weight: 600;
+}
+.suggest-line b.changed {
+  color: var(--c-primary);
+}
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.mini-table th,
+.mini-table td {
+  border-bottom: 1px solid var(--c-border-2);
+  padding: 5px 6px;
+  text-align: left;
+}
+.mini-table th {
+  color: var(--c-text-3);
+  font-weight: 500;
+}
+.warn-line {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #8a5a11;
+  background: var(--c-warning-50);
+  border: 1px solid #f3ddb6;
+  border-radius: var(--r-sm);
+  padding: 6px 8px;
+}
+.suggest-actions {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.log-line {
+  margin-top: 8px;
 }
 .empty-block {
   border: 1px dashed var(--c-border);

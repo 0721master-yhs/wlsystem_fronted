@@ -29,3 +29,18 @@ export function addPatientDiseaseApi(id, data) {
 export function removePatientDiseaseApi(id, diseaseId) {
   return request.delete(`/patients/${id}/diseases/${diseaseId}`)
 }
+
+/** 风险分层建议（F1-03），不修改数据 */
+export function getRiskSuggestionApi(id) {
+  return request.get(`/patients/${id}/risk-suggestion`)
+}
+
+/** 确认 / 调整分层：{ riskLevel, reason }，返回变更记录 */
+export function confirmRiskLevelApi(id, data) {
+  return request.post(`/patients/${id}/risk-level`, data)
+}
+
+/** 分层变更历史 */
+export function getRiskLogsApi(id) {
+  return request.get(`/patients/${id}/risk-logs`)
+}
