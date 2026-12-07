@@ -25,7 +25,6 @@ const routes = [
         meta: { title: '随访工作台' }
       },
       {
-      {
         path: 'patients',
         name: 'patients',
         component: () => import('@/views/patient/PatientList.vue'),
@@ -92,7 +91,6 @@ const routes = [
         name: 'rule',
         component: placeholder,
         meta: { title: '预警规则', roles: ['admin'] }
->>>>>>> origin/dev
       }
     ]
   },
