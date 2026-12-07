@@ -15,6 +15,7 @@ import { listDiseasesApi } from '@/api/meta'
 import { useUserStore } from '@/stores/user'
 import MaterialFormDrawer from './MaterialFormDrawer.vue'
 import PushDialog from './PushDialog.vue'
+import EffectDialog from './EffectDialog.vue'
 
 const userStore = useUserStore()
 
@@ -116,6 +117,15 @@ function changeSize(size) {
 // ---------------- 推送（F7-03） ----------------
 const pushVisible = ref(false)
 const pushRow = ref(null)
+
+// ---------------- 效果评估（F7-05） ----------------
+const effectVisible = ref(false)
+const effectRow = ref(null)
+
+function openEffect(row) {
+  effectRow.value = row
+  effectVisible.value = true
+}
 
 // ---------------- 新建 / 编辑抽屉 ----------------
 const formVisible = ref(false)
@@ -220,7 +230,7 @@ onMounted(async () => {
               :foot="summary ? `图文 ${summary.imageTextCount} · 音频 ${summary.audioCount} · 问答 ${summary.qaCount}` : ''" />
     <StatCard label="本月推送" :value="pushCount === null ? '—' : pushCount" unit="人次" foot="按资料适用病种推送给在管患者" />
     <StatCard label="待审核" :value="summary ? summary.pendingReviewCount : '—'" unit="篇" foot="审核发布由医生及以上操作" />
-    <StatCard label="宣教后达标率" value="—" unit="%" foot="效果评估随 F7-05 提供" />
+    <StatCard label="宣教后达标率" value="—" unit="%" foot="列表行「效果」查看推送前后对比" />
   </div>
 
   <div class="card">
@@ -286,7 +296,8 @@ onMounted(async () => {
             <td>{{ row.creatorName || '—' }}</td>
             <td class="actions">
               <a href="javascript:void(0)" @click="openPreview(row)">预览</a>
-              <a href="javascript:void(0)" @click="onPush(row)">推送</a>
+              <a v-perm="'edu:push'" href="javascript:void(0)" @click="onPush(row)">推送</a>
+              <a v-if="row.publishStatus === '已发布'" href="javascript:void(0)" @click="openEffect(row)">效果</a>
               <a v-if="canEdit && row.publishStatus !== '已发布'" href="javascript:void(0)" @click="openEdit(row)">编辑</a>
               <a v-if="canEdit && row.publishStatus === '草稿'" href="javascript:void(0)" @click="onSubmit(row)">提交审核</a>
               <a v-if="canReview && row.publishStatus === '待审核'" href="javascript:void(0)" @click="onPublish(row)">审核发布</a>
@@ -315,6 +326,8 @@ onMounted(async () => {
   <MaterialFormDrawer v-model="formVisible" :material="editingRow" @saved="onSaved" />
 
   <PushDialog v-model="pushVisible" :material="pushRow" @pushed="onPushed" />
+
+  <EffectDialog v-model="effectVisible" :material="effectRow" />
 
   <el-dialog v-model="previewVisible" :title="previewRow?.title" width="640px">
     <div class="preview-meta">
