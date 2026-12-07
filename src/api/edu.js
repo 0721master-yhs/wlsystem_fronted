@@ -39,3 +39,18 @@ export function publishMaterialApi(id) {
 export function deleteMaterialApi(id) {
   return request.delete(`/edu/materials/${id}`)
 }
+
+/** 推送接收人预览（F7-03）：按资料适用病种筛选在管患者，不落库 */
+export function previewPushApi(materialId) {
+  return request.get('/edu/push/recipients', { params: { materialId } })
+}
+
+/** 执行推送：{ materialId }；无接收人时返回空列表且不产生记录 */
+export function pushMaterialApi(data) {
+  return request.post('/edu/push', data)
+}
+
+/** 本月推送人次（统计卡） */
+export function pushMonthCountApi() {
+  return request.get('/edu/push/month-count')
+}
