@@ -13,27 +13,40 @@ const menus = [
     group: '临床业务',
     items: [
       { key: 'dashboard', label: '随访工作台', route: '/dashboard' },
-      { key: 'patients', label: '健康档案' },
-      { key: 'metrics', label: '指标记录' },
-      { key: 'plans', label: '随访计划' },
-      { key: 'tasks', label: '随访任务' },
+      { key: 'patients', label: '健康档案', route: '/patients' },
+      { key: 'metrics', label: '指标记录', route: '/metrics' },
+      { key: 'plans', label: '随访计划', route: '/plans' },
+      { key: 'tasks', label: '随访任务', route: '/tasks' },
       { key: 'medication', label: '用药管理', route: '/medication' },
       { key: 'medication-reminder', label: '用药提醒', route: '/medication-reminder' },
-      { key: 'alerts', label: '预警干预' },
-      { key: 'education', label: '健康教育' }
+      { key: 'alerts', label: '预警干预', route: '/alerts' },
+      { key: 'education', label: '健康教育', route: '/education' }
     ]
   },
   {
     group: '系统设置',
+    adminOnly: true,
     items: [
-      { key: 'admin', label: '用户与角色' },
-      { key: 'dict', label: '数据字典' },
-      { key: 'rule', label: '预警规则' }
+      { key: 'admin', label: '用户与角色', route: '/admin' },
+      { key: 'dict', label: '数据字典', route: '/admin/dict' },
+      { key: 'rule', label: '预警规则', route: '/admin/rule' }
     ]
   }
 ]
 
-const activeKey = computed(() => (route.path.includes('dashboard') ? 'dashboard' : route.name))
+// 系统设置仅管理员可见（路由层还有 meta.roles 二次校验）
+const visibleMenus = computed(() =>
+  userStore.role === 'admin' ? menus : menus.filter((g) => !g.adminOnly)
+)
+
+const activeKey = computed(() => {
+  const items = menus.flatMap((g) => g.items).filter((i) => i.route)
+  return (
+    items.find((i) => i.route === route.path)?.key || // 精确匹配优先
+    items.find((i) => route.path.startsWith(i.route + '/'))?.key || // 子路径（如 /admin/dict）
+    route.name
+  )
+})
 
 function setFont(size) {
   document.documentElement.setAttribute('data-font', size)
@@ -86,7 +99,7 @@ onMounted(() => {
       <el-dropdown trigger="click" @command="handleCommand">
         <div class="user">
           <span class="avatar">{{ userStore.displayName.slice(0, 1) }}</span>
-          {{ userStore.displayName }} · {{ userStore.role || '家庭医生' }}
+          {{ userStore.displayName }} · {{ userStore.roleName }}
           <el-icon><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
@@ -99,7 +112,7 @@ onMounted(() => {
     </header>
 
     <aside class="sidebar">
-      <div v-for="group in menus" :key="group.group" class="nav-group">
+      <div v-for="group in visibleMenus" :key="group.group" class="nav-group">
         <h5>{{ group.group }}</h5>
         <div class="nav">
           <a
