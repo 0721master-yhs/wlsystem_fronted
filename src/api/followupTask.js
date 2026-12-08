@@ -1,0 +1,16 @@
+import request from '@/utils/request'
+
+/**
+ * 随访任务接口（F4-01 随访任务清单）
+ * 返回值已由 request.js 解包为后端 data
+ */
+
+/** 任务清单：到期时间升序、风险等级降序，逾期带天数 */
+export function pageTasks(params) {
+  return request.get('/followup/tasks', { params })
+}
+
+/** 任务统计（待执行/今日到期/逾期/本月已完成） */
+export function taskSummary() {
+  return request.get('/followup/tasks/summary')
+}
