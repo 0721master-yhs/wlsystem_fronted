@@ -39,3 +39,8 @@ export function confirmReminderRecord(id, data) {
 export function reminderSummary() {
   return request.get('/medication-reminders/records/summary')
 }
+
+/** 漏服跟进名单（F5-05：最近 3 次提醒全部未确认的患者） */
+export function followupList() {
+  return request.get('/medication-reminders/followups')
+}

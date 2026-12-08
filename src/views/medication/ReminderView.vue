@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import {
   confirmReminderRecord,
   createReminder,
+  followupList,
   pageReminderRecords,
   pageReminders,
   reminderSummary,
@@ -12,6 +13,9 @@ import {
   updateReminder
 } from '@/api/medicationReminder'
 import { pageMedications } from '@/api/medication'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
 
 /* ---------------- 统计与列表 ---------------- */
 const route = useRoute()
@@ -189,6 +193,10 @@ async function doSend(row) {
 }
 
 async function toggleStatus(row) {
+  if (!userStore.hasPerm('medication:edit')) {
+    ElMessage.warning('当前角色无停药/换药权限，涉及停药请转家庭医生处理')
+    return
+  }
   const next = row.status === '启用' ? '停用' : '启用'
   await updateReminder(row.id, { status: next })
   ElMessage.success(`提醒已${next}`)
@@ -260,10 +268,32 @@ async function doConfirm() {
   }
 }
 
+/* ---------------- 漏服跟进名单（F5-05） ---------------- */
+const followups = ref([])
+const followupLoading = ref(false)
+
+async function loadFollowups() {
+  followupLoading.value = true
+  try {
+    followups.value = (await followupList()) || []
+  } finally {
+    followupLoading.value = false
+  }
+}
+
+/** 电话核实入口：按患者过滤提醒列表，护士核实后直接调整提醒方式 */
+function openFollowupPatient(row) {
+  patientIdFilter.value = row.patientId
+  search()
+  searchRecords()
+  ElMessage.info(`已按患者 ${row.patientName} 过滤，电话核实后可编辑或停用提醒`)
+}
+
 onMounted(() => {
   loadSummary()
   load()
   loadRecords()
+  loadFollowups()
 })
 </script>
 
@@ -365,6 +395,46 @@ onMounted(() => {
       <button :disabled="query.page <= 1" @click="goPage(query.page - 1)">上一页</button>
       <span>{{ query.page }} / {{ totalPage() }}</span>
       <button :disabled="query.page >= totalPage()" @click="goPage(query.page + 1)">下一页</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 16px">
+    <div class="card-head">
+      <h3>漏服跟进名单（F5-05）</h3>
+      <div class="spacer" />
+      <span class="hint">最近 3 次提醒全部未确认的患者进入名单，护士电话核实原因并调整提醒方式</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>患者</th><th>连续未确认</th><th>最近一次提醒</th><th>方式</th>
+            <th>接收人</th><th>联系电话</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in followups" :key="row.patientId">
+            <td>
+              <b>{{ row.patientName }}</b>
+              <span style="color:var(--c-text-3);font-size:12px;margin-left:6px">{{ row.patientNo }}</span>
+            </td>
+            <td><span class="tag tag-high"><span class="dot" />{{ row.unconfirmedCount }} 次</span></td>
+            <td class="num">{{ row.lastRemindDate }} {{ row.lastRemindTime }}</td>
+            <td>{{ row.remindType }}</td>
+            <td>
+              {{ row.receiver }}
+              <span v-if="row.receiverName" style="color:var(--c-text-3)">（{{ row.receiverName }}）</span>
+            </td>
+            <td class="num">{{ row.receiverPhone || '—' }}</td>
+            <td class="actions">
+              <a href="javascript:void(0)" @click="openFollowupPatient(row)">电话核实并调整提醒</a>
+            </td>
+          </tr>
+          <tr v-if="!followupLoading && followups.length === 0">
+            <td colspan="7" style="text-align:center;color:var(--c-text-3);padding:32px 0">暂无漏服跟进待办</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
