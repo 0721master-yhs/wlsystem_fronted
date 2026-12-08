@@ -77,7 +77,7 @@ const routes = [
       {
         path: 'admin/dict',
         name: 'dict',
-        component: placeholder,
+        component: () => import('@/views/admin/DictManage.vue'),
         meta: { title: '数据字典', roles: ['admin'] }
       },
       {

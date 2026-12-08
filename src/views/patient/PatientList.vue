@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listPatientsApi } from '@/api/patient'
+import { dictOptions, loadDicts } from '@/utils/dict'
 import PatientFormDrawer from './PatientFormDrawer.vue'
 import PatientDetailDrawer from './PatientDetailDrawer.vue'
 
@@ -23,8 +24,17 @@ const query = ref({
   status: ''
 })
 
-const riskOptions = ['低危', '中危', '高危', '极高危']
-const statusOptions = ['在管', '失访', '转出']
+// 字典下发后覆盖；接口不可用时保留兜底常量，保证档案页仍能打开
+const riskOptions = ref(['低危', '中危', '高危', '极高危'])
+const statusOptions = ref(['在管', '失访', '转出'])
+
+async function loadDictOptions() {
+  await loadDicts()
+  const risk = dictOptions('risk_level')
+  if (risk.length > 0) riskOptions.value = risk.map((o) => o.value)
+  const status = dictOptions('patient_status')
+  if (status.length > 0) statusOptions.value = status.map((o) => o.value)
+}
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / query.value.size)))
 const pageNumbers = computed(() => {
@@ -111,6 +121,7 @@ function onCreated(data) {
 
 onMounted(() => {
   load()
+  loadDictOptions()
   if (route.query.new === '1') {
     formVisible.value = true
   }
