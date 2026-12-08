@@ -1,8 +1,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { listPatientsApi } from '@/api/patient'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  downloadImportTemplateApi,
+  exportPatientsApi,
+  exportSummaryApi,
+  importPatientsApi,
+  listPatientsApi
+} from '@/api/patient'
 import { dictOptions, loadDicts } from '@/utils/dict'
 import PatientFormDrawer from './PatientFormDrawer.vue'
 import PatientDetailDrawer from './PatientDetailDrawer.vue'
@@ -15,6 +21,13 @@ const detailId = ref(null)
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
+
+// 导入导出（F1-06）
+const fileInput = ref(null)
+const importVisible = ref(false)
+const importing = ref(false)
+const exportLoading = ref(false)
+const importResult = ref(null)
 
 const query = ref({
   page: 1,
@@ -104,6 +117,87 @@ function notReady(what) {
   ElMessage.info(`${what}将在下一步实现`)
 }
 
+// ---------------- 导入导出（F1-06） ----------------
+
+/** 当前筛选条件（导出用，不带分页） */
+function currentFilter() {
+  return {
+    keyword: query.value.keyword || undefined,
+    riskLevel: query.value.riskLevel || undefined,
+    status: query.value.status || undefined
+  }
+}
+
+async function downloadTemplate() {
+  try {
+    await downloadImportTemplateApi()
+    ElMessage.success('模板已下载，用 Excel 打开填写')
+  } catch (e) {
+    ElMessage.error(e?.message || '模板下载失败')
+  }
+}
+
+function pickFile() {
+  fileInput.value?.click()
+}
+
+async function onFilePicked(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  if (!/\.csv$/i.test(file.name)) {
+    ElMessage.warning('请选择 CSV 文件（Excel 里「另存为 → CSV UTF-8」）')
+    return
+  }
+  importing.value = true
+  try {
+    const data = await importPatientsApi(file)
+    importResult.value = data
+    importVisible.value = true
+    if (data.committed) {
+      ElMessage.success(data.message || `导入成功 ${data.imported} 条`)
+      query.value.page = 1
+      load()
+    } else {
+      ElMessage.warning(data.message || '有数据没通过校验，整批未导入')
+    }
+  } catch (e) {
+    ElMessage.error(e?.message || '导入失败')
+  } finally {
+    importing.value = false
+  }
+}
+
+async function exportList() {
+  exportLoading.value = true
+  try {
+    await exportPatientsApi(currentFilter())
+    ElMessage.success('已导出当前筛选结果')
+  } catch (e) {
+    ElMessage.error(e?.message || '导出失败')
+  } finally {
+    exportLoading.value = false
+  }
+}
+
+async function exportSummary() {
+  try {
+    await ElMessageBox.confirm(
+      '将导出「团队 × 风险分层」的档案数量统计，是否继续？',
+      '导出统计报表',
+      { confirmButtonText: '导出', cancelButtonText: '取消', type: 'info' }
+    )
+  } catch {
+    return
+  }
+  try {
+    await exportSummaryApi()
+    ElMessage.success('统计报表已导出')
+  } catch (e) {
+    ElMessage.error(e?.message || '导出失败')
+  }
+}
+
 function openDetail(row) {
   detailId.value = row.id
   detailVisible.value = true
@@ -140,8 +234,16 @@ onMounted(() => {
       <div class="sub">建档、病种登记、风险分层与调阅授权；未建年度计划的患者不会进入随访任务池。</div>
     </div>
     <div class="spacer" />
-    <button class="btn" @click="notReady('导出')">导出</button>
+    <button class="btn" @click="exportSummary">统计报表</button>
+    <button class="btn" :disabled="exportLoading" @click="exportList">
+      {{ exportLoading ? '导出中…' : '导出' }}
+    </button>
+    <button class="btn" :disabled="importing" @click="pickFile">
+      {{ importing ? '导入中…' : '导入' }}
+    </button>
+    <button class="btn" @click="downloadTemplate">下载模板</button>
     <button class="btn btn-primary" @click="openCreate">＋ 新建档案</button>
+    <input ref="fileInput" type="file" accept=".csv" style="display: none" @change="onFilePicked" />
   </div>
 
   <div class="card">
@@ -230,6 +332,43 @@ onMounted(() => {
       <button :disabled="query.page >= totalPages" @click="goPage(query.page + 1)">›</button>
     </div>
   </div>
+
+  <el-dialog v-model="importVisible" title="批量导入结果" width="720px">
+    <div v-if="importResult">
+      <p class="hint" style="margin-bottom: 12px">
+        共 {{ importResult.total }} 行，成功 {{ importResult.imported }} 行，失败
+        {{ importResult.failed }} 行。<span v-if="importResult.committed">整批已入库。</span>
+        <span v-else>本次<b>未写入</b>任何数据，改好文件再导一次即可。</span>
+      </p>
+      <div v-if="importResult.errors?.length" class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th style="width: 80px">行号</th>
+              <th style="width: 140px">姓名</th>
+              <th>问题</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(err, i) in importResult.errors" :key="i">
+              <td>{{ err.rowNo }}</td>
+              <td>{{ err.name || '—' }}</td>
+              <td>{{ err.message }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="importResult.failed > importResult.errors.length" class="hint">
+        只列出前 {{ importResult.errors.length }} 条，其余同类错误请改完重传后再看。
+      </p>
+    </div>
+    <template #footer>
+      <button class="btn" @click="importVisible = false">关闭</button>
+      <button v-if="importResult && !importResult.committed" class="btn btn-primary" @click="downloadTemplate">
+        重新下载模板
+      </button>
+    </template>
+  </el-dialog>
 
   <PatientFormDrawer v-model="formVisible" @created="onCreated" />
   <PatientDetailDrawer v-model="detailVisible" :patient-id="detailId" @changed="load" />

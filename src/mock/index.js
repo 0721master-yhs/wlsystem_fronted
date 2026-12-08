@@ -32,6 +32,7 @@ export const ROLE_PERMS = {
   admin: ['*'],
   doctor: [
     'patient:view', 'patient:edit', 'patient:layer',
+    'patient:import', 'patient:export',
     'plan:view', 'plan:edit',
     'task:view', 'task:exec',
     'metric:view', 'metric:edit',
@@ -50,7 +51,7 @@ export const ROLE_PERMS = {
     'board:view'
   ],
   ph: [
-    'patient:view',
+    'patient:view', 'patient:import', 'patient:export',
     'task:view',
     'metric:view', 'metric:edit',
     'alert:view',
