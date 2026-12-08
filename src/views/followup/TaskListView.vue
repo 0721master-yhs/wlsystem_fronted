@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { pageTasks, taskSummary } from '@/api/followupTask'
+import { completeTask, downloadAttachment, listAttachments, taskDetail, uploadAttachment } from '@/api/followupExecute'
 
 /* ---------------- 统计卡 ---------------- */
 const summary = ref({ pending: 0, todayDue: 0, overdue: 0, finishedThisMonth: 0, pendingReview: 0 })
@@ -99,7 +100,99 @@ function isOverdue(row) {
 }
 
 function execTask(row) {
-  ElMessage.info('随访执行表单由 F4-02/F4-03 交付，当前版本仅提供任务清单')
+  openExecute(row)
+}
+
+/* ---------------- 执行随访抽屉（F4-02/F4-03） ---------------- */
+const execVisible = ref(false)
+const execLoading = ref(false)
+const execSaving = ref(false)
+const execDetail = ref(null)
+const execForm = reactive({
+  followupWay: '',
+  content: '',
+  metricSummary: '',
+  medicationDesc: '',
+  compliance: '',
+  nextAdvice: ''
+})
+const execFile = ref(null)
+const execUploading = ref(false)
+
+async function openExecute(row) {
+  execDetail.value = null
+  Object.assign(execForm, {
+    followupWay: row.followupWay || '电话随访',
+    content: '',
+    metricSummary: '',
+    medicationDesc: '',
+    compliance: '',
+    nextAdvice: ''
+  })
+  execFile.value = null
+  execVisible.value = true
+  execLoading.value = true
+  try {
+    execDetail.value = await taskDetail(row.id)
+  } finally {
+    execLoading.value = false
+  }
+}
+
+async function uploadFile() {
+  if (!execFile.value) {
+    ElMessage.warning('请选择附件（单个不超过 5MB）')
+    return
+  }
+  if (execFile.value.size > 5 * 1024 * 1024) {
+    ElMessage.warning('附件超过 5MB，已被拒绝')
+    return
+  }
+  execUploading.value = true
+  try {
+    await uploadAttachment(execDetail.value.task.id, execFile.value)
+    ElMessage.success('附件上传成功')
+    execFile.value = null
+    execDetail.value.attachments = await listAttachments(execDetail.value.task.id)
+  } finally {
+    execUploading.value = false
+  }
+}
+
+async function downloadFile(att) {
+  await downloadAttachment(att.id, att.fileName)
+}
+
+async function saveExecute() {
+  if (!execForm.followupWay) {
+    ElMessage.warning('请选择随访方式')
+    return
+  }
+  if (!execForm.content || !execForm.content.trim()) {
+    ElMessage.warning('请填写随访内容')
+    return
+  }
+  if (!execForm.compliance) {
+    ElMessage.warning('请选择服药依从性')
+    return
+  }
+  execSaving.value = true
+  try {
+    await completeTask(execDetail.value.task.id, {
+      followupWay: execForm.followupWay,
+      content: execForm.content,
+      metricSummary: execForm.metricSummary || null,
+      medicationDesc: execForm.medicationDesc || null,
+      compliance: execForm.compliance,
+      nextAdvice: execForm.nextAdvice || null
+    })
+    ElMessage.success('随访记录已生成，任务已完成')
+    execVisible.value = false
+    load()
+    loadSummary()
+  } finally {
+    execSaving.value = false
+  }
 }
 
 onMounted(() => {
@@ -227,4 +320,122 @@ onMounted(() => {
       <button :disabled="query.page >= totalPage()" @click="goPage(query.page + 1)">下一页</button>
     </div>
   </div>
+
+  <el-drawer v-model="execVisible" title="执行随访" size="560px">
+    <template v-if="execLoading || !execDetail">
+      <div class="hint">加载执行详情中…</div>
+    </template>
+    <template v-else>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-body" style="padding:10px 12px">
+          <b>{{ execDetail.task.patientName }}</b>
+          <span class="hint" style="margin-left:6px">
+            {{ execDetail.task.patientNo }} · {{ execDetail.task.gender }} · {{ execDetail.task.age }} 岁 · {{ execDetail.task.riskLevel }}
+          </span>
+          <div class="hint" style="margin-top:4px">
+            {{ execDetail.task.taskType }} · 计划 {{ execDetail.task.planDate }}
+            <template v-if="execDetail.task.overdueDays != null"> · <span style="color:#C8453C">已逾期 {{ execDetail.task.overdueDays }} 天</span></template>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-head"><h3>上次随访结论</h3></div>
+        <div class="card-body" style="padding:10px 12px">
+          <template v-if="execDetail.lastFollowup">
+            <div class="hint" style="margin-bottom:6px">
+              {{ execDetail.lastFollowup.followupDate }} · {{ execDetail.lastFollowup.followupWay }} · 依从性：{{ execDetail.lastFollowup.compliance }}
+            </div>
+            <div style="line-height:1.7">{{ execDetail.lastFollowup.content || '—' }}</div>
+            <div class="hint" style="margin-top:4px">
+              指标：{{ execDetail.lastFollowup.metricSummary || '—' }}；用药：{{ execDetail.lastFollowup.medicationDesc || '—' }}
+            </div>
+          </template>
+          <div v-else class="hint">该患者暂无随访记录，本次为首次随访</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-head"><h3>本次需核实项</h3></div>
+        <div class="card-body" style="padding:10px 12px">
+          <ul style="margin:0;padding-left:18px;line-height:1.9">
+            <li v-for="item in execDetail.checklist" :key="item">{{ item }}</li>
+          </ul>
+          <div class="hint" style="margin-top:6px">可按实际情况在随访内容中补充或跳过核实项</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:12px">
+        <div class="field" style="flex:1">
+          <label>随访方式<span class="req">*</span></label>
+          <select v-model="execForm.followupWay" class="select">
+            <option>电话随访</option>
+            <option>门诊随访</option>
+            <option>上门随访</option>
+          </select>
+        </div>
+        <div class="field" style="flex:1">
+          <label>服药依从性<span class="req">*</span></label>
+          <select v-model="execForm.compliance" class="select">
+            <option value="">请选择</option>
+            <option>规律</option>
+            <option>间断</option>
+            <option>不服药</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>随访内容<span class="req">*</span></label>
+        <el-input
+          v-model="execForm.content"
+          type="textarea"
+          :rows="4"
+          maxlength="2000"
+          show-word-limit
+          placeholder="电话沟通要点 / 查体要点与结论（必填）"
+        />
+      </div>
+      <div class="field">
+        <label>指标摘要</label>
+        <input v-model="execForm.metricSummary" class="input" maxlength="128" placeholder="如：血压 135/85 mmHg" />
+      </div>
+      <div class="field">
+        <label>用药情况</label>
+        <input v-model="execForm.medicationDesc" class="input" maxlength="128" placeholder="如：氨氯地平 5mg 每日 1 次，无漏服" />
+      </div>
+      <div class="field">
+        <label>下次随访建议</label>
+        <el-input
+          v-model="execForm.nextAdvice"
+          type="textarea"
+          :rows="2"
+          maxlength="500"
+          placeholder="选填"
+        />
+      </div>
+
+      <div class="field">
+        <label>随访附件（检查报告照片等，单个 ≤5MB）</label>
+        <input type="file" class="input" @change="execFile = $event.target.files[0] || null" />
+        <div style="margin-top:6px">
+          <button class="btn btn-sm" :disabled="execUploading" @click="uploadFile">上传附件</button>
+        </div>
+        <div v-if="execDetail.attachments && execDetail.attachments.length" class="hint" style="margin-top:6px">
+          <div v-for="att in execDetail.attachments" :key="att.id" style="line-height:1.8">
+            {{ att.fileName }}（{{ att.fileSize < 1024 ? att.fileSize + ' B' : Math.round(att.fileSize / 1024) + ' KB' }}）
+            <a href="javascript:void(0)" @click="downloadFile(att)">下载</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="hint" style="margin-top:8px">
+        提交后生成随访记录并将任务置为已完成；同一任务不可重复提交。
+      </div>
+      <div style="display:flex; gap:8px; margin-top:12px">
+        <div class="spacer" />
+        <button class="btn" @click="execVisible = false">取消</button>
+        <button class="btn btn-primary" :disabled="execSaving || execLoading" @click="saveExecute">提交随访</button>
+      </div>
+    </template>
+  </el-drawer>
 </template>
