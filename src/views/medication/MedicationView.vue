@@ -3,9 +3,20 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createMedication, pageMedications, patientOptions, updateMedication } from '@/api/medication'
-import { calcAdherence, createAdherence, pageAdherences } from '@/api/medicationAdherence'
+import { calcAdherence, createAdherence, pageAdherences, analyzeAdherence } from '@/api/medicationAdherence'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
+
+/** 护士无 medication:edit 权限（TC-F5-06）：编辑登记/提醒启停提示转家庭医生 */
+function requireEditPerm() {
+  if (!userStore.hasPerm('medication:edit')) {
+    ElMessage.warning('当前角色无停药/换药权限，涉及用药调整请转家庭医生处理')
+    return false
+  }
+  return true
+}
 
 /* ---------------- 列表查询 ---------------- */
 const loading = ref(false)
@@ -84,6 +95,7 @@ function openCreate() {
 }
 
 function openEdit(row) {
+  if (!requireEditPerm()) return
   editingId.value = row.id
   Object.assign(form, {
     patientId: row.patientId,
@@ -151,14 +163,27 @@ const adhForm = reactive({ medicationId: null, missedCount: 0, stopFlag: false, 
 const adhTarget = ref(null)
 const adhCalc = ref(null)
 const adhHistory = ref([])
+const adhAnalysis = ref(null)
+const adhAnalysisLoading = ref(false)
 
 function openAdherence(row) {
   adhTarget.value = row
   Object.assign(adhForm, { medicationId: row.id, missedCount: 0, stopFlag: false, missedDetail: '' })
   adhHistory.value = []
+  adhAnalysis.value = null
   adhVisible.value = true
   loadCalc()
   loadAdhHistory()
+  loadAnalysis(row.patientId)
+}
+
+async function loadAnalysis(patientId) {
+  adhAnalysisLoading.value = true
+  try {
+    adhAnalysis.value = await analyzeAdherence(patientId)
+  } finally {
+    adhAnalysisLoading.value = false
+  }
 }
 
 async function loadCalc() {
@@ -392,6 +417,25 @@ onMounted(load)
         show-word-limit
         placeholder="如：近 1 月漏服 3 次，多为晚间剂量；未自行停药"
       />
+    </div>
+
+    <div v-if="adhAnalysis || adhAnalysisLoading" class="card" style="margin-bottom:12px">
+      <div class="card-body" style="padding:10px 12px">
+        <template v-if="adhAnalysis">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+            <span class="tag tag-info"><span class="dot" />智能生成 · 仅供参考</span>
+            <b>原因归类：{{ adhAnalysis.reasonCategory }}</b>
+          </div>
+          <div class="hint" style="line-height:1.7">
+            近 30 天提醒确认率：{{ adhAnalysis.confirmRate30d === null ? '暂无数据' : adhAnalysis.confirmRate30d + '%（' + adhAnalysis.reminderConfirmed30d + '/' + adhAnalysis.reminderTotal30d + ' 条）' }}
+            <template v-if="adhAnalysis.lastRecordDate">；最近依从性记录 {{ adhAnalysis.lastRecordDate }}，漏服 {{ adhAnalysis.lastMissedCount }} 次，等级 {{ adhAnalysis.currentLevel }}</template>
+            <template v-if="adhAnalysis.lastFollowupDate">；最近随访 {{ adhAnalysis.lastFollowupDate }}（{{ adhAnalysis.lastFollowupCompliance }}）</template>
+            <template v-if="adhAnalysis.metricText">；{{ adhAnalysis.metricText }}</template>
+          </div>
+          <div style="margin-top:6px;line-height:1.7">沟通建议：{{ adhAnalysis.suggestion }}</div>
+        </template>
+        <span v-else class="hint">依从性分析生成中…</span>
+      </div>
     </div>
 
     <div v-if="adhHistory.length" style="margin-top:6px">
