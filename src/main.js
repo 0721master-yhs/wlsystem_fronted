@@ -10,12 +10,15 @@ import '@/styles/element.css'
 
 import App from './App.vue'
 import router from './router'
+import perm from '@/directives/perm'
 
 const app = createApp(App)
 
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
+
+app.directive('perm', perm)
 
 app.use(createPinia())
 app.use(router)
