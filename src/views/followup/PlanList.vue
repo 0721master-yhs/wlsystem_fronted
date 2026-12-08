@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
+  adjustPlanApi,
   detectLostApi,
   generatePlansApi,
   listLostApi,
   listPlansApi,
   listSpecsApi,
+  planChangesApi,
   recoverLostApi,
   updateSpecApi
 } from '@/api/followup'
@@ -208,6 +210,59 @@ async function recover(row) {
   }
 }
 
+// ---------- 计划调整（F3-04） ----------
+const adjustVisible = ref(false)
+const adjustSaving = ref(false)
+const adjustForm = ref({ planId: null, patientName: '', diseaseName: '', nextDate: '', freqDays: 60, way: '电话随访', reason: '' })
+const adjustChanges = ref([])
+const adjustRules = {
+  reason: [{ required: true, message: '请填写调整原因', trigger: 'blur' }]
+}
+const adjustFormRef = ref()
+
+async function openAdjust(row) {
+  adjustForm.value = {
+    planId: row.id,
+    patientName: row.patientName,
+    diseaseName: row.diseaseName,
+    nextDate: row.nextDate,
+    freqDays: Number(String(row.freqText || '').replace(/\D/g, '')) || 60,
+    way: row.way || '电话随访',
+    reason: ''
+  }
+  adjustChanges.value = []
+  adjustVisible.value = true
+  adjustFormRef.value?.clearValidate?.()
+  try {
+    adjustChanges.value = (await planChangesApi(row.id)) || []
+  } catch (e) {
+    adjustChanges.value = []
+  }
+}
+
+async function submitAdjust() {
+  if (!adjustFormRef.value) return
+  await adjustFormRef.value.validate(async (valid) => {
+    if (!valid) return
+    adjustSaving.value = true
+    try {
+      await adjustPlanApi(adjustForm.value.planId, {
+        nextDate: adjustForm.value.nextDate || null,
+        freqDays: adjustForm.value.freqDays,
+        way: adjustForm.value.way,
+        reason: adjustForm.value.reason.trim()
+      })
+      ElMessage.success('计划已调整，变更已留痕')
+      adjustVisible.value = false
+      await load()
+    } catch (e) {
+      // 拦截器统一提示（如“没有需要调整的内容”）
+    } finally {
+      adjustSaving.value = false
+    }
+  })
+}
+
 onMounted(load)
 </script>
 
@@ -261,14 +316,15 @@ onMounted(load)
             <th>下次随访</th>
             <th>责任医生</th>
             <th>状态</th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td colspan="8" style="text-align: center; padding: 32px; color: var(--c-text-3)">加载中…</td>
+            <td colspan="9" style="text-align: center; padding: 32px; color: var(--c-text-3)">加载中…</td>
           </tr>
           <tr v-else-if="rows.length === 0">
-            <td colspan="8">
+            <td colspan="9">
               <div class="empty">
                 <div class="box">◌</div>
                 <div>还没有随访计划</div>
@@ -288,6 +344,7 @@ onMounted(load)
             </td>
             <td>{{ row.doctorName || '—' }}</td>
             <td>{{ row.status }}</td>
+            <td class="actions"><a href="javascript:void(0)" @click="openAdjust(row)">调整</a></td>
           </tr>
         </tbody>
       </table>
@@ -412,9 +469,61 @@ onMounted(load)
   </table>
 </el-drawer>
 
+  <!-- 调整计划（F3-04） -->
+  <el-dialog v-model="adjustVisible" :title="`调整随访计划 · ${adjustForm.patientName} / ${adjustForm.diseaseName || ''}`" width="520px" :close-on-click-modal="false">
+    <el-form ref="adjustFormRef" :model="adjustForm" :rules="adjustRules" label-width="96px">
+      <el-form-item label="下次随访">
+        <el-date-picker v-model="adjustForm.nextDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 100%" />
+      </el-form-item>
+      <el-form-item label="随访间隔">
+        <el-input-number v-model="adjustForm.freqDays" :min="7" :max="365" :step="15" />
+        <span class="hint" style="margin-left: 8px">天</span>
+      </el-form-item>
+      <el-form-item label="随访方式">
+        <el-select v-model="adjustForm.way" style="width: 100%">
+          <el-option v-for="w in wayOptions" :key="w" :label="w" :value="w" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="调整原因" prop="reason">
+        <el-input v-model="adjustForm.reason" type="textarea" :rows="2" maxlength="200" show-word-limit placeholder="必填，如：患者血压波动，提前面访" />
+      </el-form-item>
+    </el-form>
+
+    <div v-if="adjustChanges.length" class="change-box">
+      <div class="change-title">调整记录（最近 {{ adjustChanges.length }} 条）</div>
+      <div v-for="c in adjustChanges.slice(0, 3)" :key="c.id" class="change-row">
+        <span class="muted">{{ c.createdAt }}</span>
+        {{ c.fromFreq }} → {{ c.toFreq }}；{{ c.fromWay }} → {{ c.toWay }}；{{ c.fromDate }} → {{ c.toDate }}
+        <div class="hint">原因：{{ c.reason }}（{{ c.operator }}）</div>
+      </div>
+    </div>
+
+    <template #footer>
+      <el-button @click="adjustVisible = false">取消</el-button>
+      <el-button type="primary" :loading="adjustSaving" @click="submitAdjust">保存调整</el-button>
+    </template>
+  </el-dialog>
+
 </template>
 
 <style scoped>
+.change-box {
+  border-top: 1px dashed var(--c-border);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+.change-title {
+  font-size: 12.5px;
+  color: var(--c-text-2);
+  margin-bottom: 6px;
+}
+.change-row {
+  font-size: 12px;
+  color: var(--c-text-2);
+  line-height: 1.7;
+  margin-bottom: 6px;
+}
+
 .lost-head {
   display: flex;
   align-items: center;

@@ -34,3 +34,13 @@ export function listLostApi() {
 export function recoverLostApi(patientId) {
   return request.post(`/followup/lost/${patientId}/recover`)
 }
+
+/** 调整计划（F3-04）：{ nextDate, freqDays, way, reason } */
+export function adjustPlanApi(planId, data) {
+  return request.put(`/followup/plans/${planId}/adjust`, data)
+}
+
+/** 调整记录（F3-04） */
+export function planChangesApi(planId) {
+  return request.get(`/followup/plans/${planId}/changes`)
+}
