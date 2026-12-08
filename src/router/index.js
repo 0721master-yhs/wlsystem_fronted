@@ -85,6 +85,12 @@ const routes = [
         name: 'rule',
         component: placeholder,
         meta: { title: '预警规则', roles: ['admin'] }
+      },
+      {
+        path: 'admin/audit',
+        name: 'audit',
+        component: () => import('@/views/admin/AuditLog.vue'),
+        meta: { title: '审计日志', roles: ['admin'] }
       }
     ]
   },

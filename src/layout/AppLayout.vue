@@ -28,6 +28,7 @@ const menus = [
     items: [
       { key: 'admin', label: '用户与角色', route: '/admin' },
       { key: 'dict', label: '数据字典', route: '/admin/dict' },
+      { key: 'audit', label: '审计日志', route: '/admin/audit' },
       { key: 'rule', label: '预警规则', route: '/admin/rule' }
     ]
   }
