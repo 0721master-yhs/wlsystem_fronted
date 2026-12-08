@@ -1,7 +1,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { generatePlansApi, listPlansApi, listSpecsApi, updateSpecApi } from '@/api/followup'
+import {
+  detectLostApi,
+  generatePlansApi,
+  listLostApi,
+  listPlansApi,
+  listSpecsApi,
+  recoverLostApi,
+  updateSpecApi
+} from '@/api/followup'
 
 const loading = ref(false)
 const generating = ref(false)
@@ -143,6 +151,63 @@ async function submitEdit() {
   }
 }
 
+// ---------- 失访识别（F3-05） ----------
+const lostVisible = ref(false)
+const lostRows = ref([])
+const lostLoading = ref(false)
+const detecting = ref(false)
+const detectDays = ref(14)
+
+async function openLost() {
+  lostVisible.value = true
+  await loadLost()
+}
+
+async function loadLost() {
+  lostLoading.value = true
+  try {
+    lostRows.value = (await listLostApi()) || []
+  } catch (e) {
+    lostRows.value = []
+  } finally {
+    lostLoading.value = false
+  }
+}
+
+async function runDetect() {
+  detecting.value = true
+  try {
+    const res = await detectLostApi({ days: detectDays.value })
+    ElMessage.success(res.message || '识别完成')
+    await loadLost()
+    await load()
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    detecting.value = false
+  }
+}
+
+async function recover(row) {
+  try {
+    await ElMessageBox.confirm(
+      `确认恢复「${row.patientName}」的随访？患者将回到「在管」，相关计划恢复执行中。`,
+      '恢复随访',
+      { type: 'warning', confirmButtonText: '恢复', cancelButtonText: '取消' }
+    )
+  } catch (e) {
+    return
+  }
+  try {
+    await recoverLostApi(row.patientId)
+    ElMessage.success('已恢复随访')
+    await loadLost()
+    await load()
+  } catch (e) {
+    // 拦截器已提示
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -155,6 +220,7 @@ onMounted(load)
     </div>
     <div class="spacer" />
     <button class="btn" @click="openSpecs">随访规范配置</button>
+    <button class="btn" @click="openLost">失访名单</button>
     <button class="btn btn-primary" :loading="generating" @click="generate">生成年度计划</button>
   </div>
 
@@ -297,6 +363,72 @@ onMounted(load)
     <template #footer>
       <el-button @click="editVisible = false">取消</el-button>
       <el-button type="primary" :loading="editing" @click="submitEdit">保存</el-button>
-    </template>
-  </el-dialog>
 </template>
+  </el-dialog>
+    <!-- 失访名单抽屉 -->
+<el-drawer v-model="lostVisible" title="失访名单（F3-05）" size="760px">
+  <div class="lost-head">
+    <span class="hint">扫描「计划日期已超期且无有效随访」的患者；超期阈值：</span>
+    <el-select v-model="detectDays" style="width: 110px" size="small">
+      <el-option :value="7" label="7 天" />
+      <el-option :value="14" label="14 天（默认）" />
+      <el-option :value="30" label="30 天" />
+    </el-select>
+    <button class="btn btn-sm btn-primary" :disabled="detecting" @click="runDetect">
+      {{ detecting ? '识别中…' : '执行识别' }}
+    </button>
+    <span class="hint" style="margin-left: auto">共 {{ lostRows.length }} 位失访患者</span>
+  </div>
+
+  <div v-if="lostLoading" class="hint">加载中…</div>
+  <div v-else-if="lostRows.length === 0" class="empty-block">
+    暂无失访患者。点「执行识别」，系统会按阈值扫描超期未随访的计划并标记。
+  </div>
+  <table v-else class="table">
+    <thead>
+      <tr>
+        <th>患者</th>
+        <th>病种</th>
+        <th>计划日期</th>
+        <th>超期</th>
+        <th>责任医生</th>
+        <th>团队</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="row in lostRows" :key="row.planId" class="danger-row">
+        <td><b>{{ row.patientName }}</b> <span class="muted">{{ row.patientNo }}</span></td>
+        <td>{{ row.diseaseName || '—' }}</td>
+        <td class="num">{{ row.planDate || '—' }}</td>
+        <td><span class="tag tag-high"><span class="dot" />{{ row.overdueDays }} 天</span></td>
+        <td>{{ row.doctorName || '—' }}</td>
+        <td>{{ row.teamName || '—' }}</td>
+        <td class="actions">
+          <a href="javascript:void(0)" @click="recover(row)">恢复随访</a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</el-drawer>
+
+</template>
+
+<style scoped>
+.lost-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.empty-block {
+  border: 1px dashed var(--c-border);
+  border-radius: var(--r-md);
+  padding: 20px;
+  text-align: center;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 1.7;
+  background: var(--c-bg);
+}
+</style>
