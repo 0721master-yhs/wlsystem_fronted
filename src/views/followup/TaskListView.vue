@@ -1,7 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { pageTasks, taskSummary } from '@/api/followupTask'
+import { pageTasks, recordReviewList, reviewRecord, taskSummary } from '@/api/followupTask'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
 import { completeTask, downloadAttachment, listAttachments, summaryDraft, taskDetail, taskScript, uploadAttachment } from '@/api/followupExecute'
 
 /* ---------------- 统计卡 ---------------- */
@@ -148,6 +151,70 @@ function adoptDraft() {
   ElMessage.success('已采纳摘要草稿并填入随访内容，提交后随记录入档')
 }
 
+/* ---------------- 记录复核（F4-05） ---------------- */
+const reviewRows = ref([])
+const reviewLoading = ref(false)
+const reviewVisible = ref(false)
+const reviewSaving = ref(false)
+const reviewForm = reactive({ recordId: null, patientName: '', reviewStatus: '通过', reviewNote: '' })
+
+const reviewTags = { 未复核: 'tag-plain', 通过: 'tag-low', 退回修改: 'tag-mid' }
+
+async function loadReviews() {
+  reviewLoading.value = true
+  try {
+    reviewRows.value = (await recordReviewList()) || []
+  } finally {
+    reviewLoading.value = false
+  }
+}
+
+function completenessTag(c) {
+  if (c >= 100) return 'tag-low'
+  if (c >= 75) return 'tag-info'
+  return 'tag-mid'
+}
+
+/** 复核入口仅家庭医生可见（护士无复核权限） */
+function canReview() {
+  return userStore.hasPerm('plan:edit')
+}
+
+function openPass(row) {
+  reviewForm.recordId = row.recordId
+  reviewForm.patientName = row.patientName
+  reviewForm.reviewStatus = '通过'
+  reviewForm.reviewNote = ''
+  reviewVisible.value = true
+}
+
+function openReturn(row) {
+  reviewForm.recordId = row.recordId
+  reviewForm.patientName = row.patientName
+  reviewForm.reviewStatus = '退回修改'
+  reviewForm.reviewNote = ''
+  reviewVisible.value = true
+}
+
+async function saveReview() {
+  if (reviewForm.reviewStatus === '退回修改' && !reviewForm.reviewNote.trim()) {
+    ElMessage.warning('退回修改必须填写复核意见')
+    return
+  }
+  reviewSaving.value = true
+  try {
+    await reviewRecord(reviewForm.recordId, {
+      reviewStatus: reviewForm.reviewStatus,
+      reviewNote: reviewForm.reviewNote || null
+    })
+    ElMessage.success(reviewForm.reviewStatus === '退回修改' ? '已退回并通知执行人补充修改' : '复核通过')
+    reviewVisible.value = false
+    loadReviews()
+  } finally {
+    reviewSaving.value = false
+  }
+}
+
 async function openExecute(row) {
   execDetail.value = null
   Object.assign(execForm, {
@@ -229,6 +296,7 @@ async function saveExecute() {
 onMounted(() => {
   loadSummary()
   load()
+  loadReviews()
 })
 </script>
 
@@ -351,6 +419,72 @@ onMounted(() => {
       <button :disabled="query.page >= totalPage()" @click="goPage(query.page + 1)">下一页</button>
     </div>
   </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3>随访记录复核（F4-05）</h3>
+      <div class="spacer" />
+      <span class="hint">近 30 天记录 · 完整率按内容字段非空占比计算 · 家庭医生抽查</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>患者</th><th>随访日期</th><th>方式</th><th>依从性</th><th>执行人</th>
+            <th>完整率</th><th>复核状态</th><th>复核意见</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in reviewRows" :key="row.recordId">
+            <td><b>{{ row.patientName }}</b></td>
+            <td class="num">{{ row.followupDate }}</td>
+            <td>{{ row.followupWay }}</td>
+            <td>{{ row.compliance }}</td>
+            <td>{{ row.executorName || '—' }}</td>
+            <td><span :class="['tag', completenessTag(row.completeness)]"><span class="dot" />{{ row.completeness }}%</span></td>
+            <td>
+              <span :class="['tag', reviewTags[row.reviewStatus] || 'tag-plain']"><span class="dot" />{{ row.reviewStatus }}</span>
+            </td>
+            <td class="hint">{{ row.reviewNote || '—' }}</td>
+            <td class="actions">
+              <template v-if="canReview()">
+                <a href="javascript:void(0)" @click="openPass(row)">通过</a>
+                <a href="javascript:void(0)" @click="openReturn(row)">退回修改</a>
+              </template>
+              <span v-else style="color:var(--c-text-3)">—</span>
+            </td>
+          </tr>
+          <tr v-if="!reviewLoading && reviewRows.length === 0">
+            <td colspan="9" style="text-align:center;color:var(--c-text-3);padding:32px 0">近 30 天暂无随访记录</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <el-dialog v-model="reviewVisible" :title="`复核：${reviewForm.patientName}`" width="420px">
+    <div class="field">
+      <label>复核结论<span class="req">*</span></label>
+      <select v-model="reviewForm.reviewStatus" class="select">
+        <option>通过</option>
+        <option>退回修改</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>复核意见<span v-if="reviewForm.reviewStatus === '退回修改'" class="req">*</span></label>
+      <el-input
+        v-model="reviewForm.reviewNote"
+        type="textarea"
+        :rows="3"
+        maxlength="255"
+        placeholder="退回修改时必填，意见对执行护士可见"
+      />
+    </div>
+    <template #footer>
+      <button class="btn" @click="reviewVisible = false">取消</button>
+      <button class="btn btn-primary" :disabled="reviewSaving" @click="saveReview">提交复核</button>
+    </template>
+  </el-dialog>
 
   <el-drawer v-model="execVisible" title="执行随访" size="560px">
     <template v-if="execLoading || !execDetail">
