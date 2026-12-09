@@ -34,7 +34,7 @@ const routes = [
       {
         path: 'metrics',
         name: 'metrics',
-        component: placeholder,
+        component: () => import('@/views/metric/MetricView.vue'),
         meta: { title: '指标记录' }
       },
       {
