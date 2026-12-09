@@ -58,7 +58,7 @@ const routes = [
       {
         path: 'tasks',
         name: 'tasks',
-        component: placeholder,
+        component: () => import('@/views/followup/TaskListView.vue'),
         meta: { title: '随访任务' }
       },
       {
