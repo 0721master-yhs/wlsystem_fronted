@@ -14,3 +14,13 @@ export function pageTasks(params) {
 export function taskSummary() {
   return request.get('/followup/tasks/summary')
 }
+
+/** 随访记录复核列表（F4-05：近 30 天记录 + 完整率 + 最新复核状态） */
+export function recordReviewList() {
+  return request.get('/followup/records/review-list')
+}
+
+/** 复核随访记录（通过/退回修改，退回须填意见） */
+export function reviewRecord(recordId, data) {
+  return request.post(`/followup/records/${recordId}/review`, data)
+}
