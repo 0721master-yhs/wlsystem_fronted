@@ -8,7 +8,7 @@
  *  3. 权限串口径为「模块:动作」，如 edu:push、patient:edit，'*' 表示全部权限。
  */
 
-export const USE_AUTH_MOCK = true
+export const USE_AUTH_MOCK = false
 
 export const ROLE = {
   ADMIN: 'admin',
@@ -32,7 +32,9 @@ export const ROLE_PERMS = {
   admin: ['*'],
   doctor: [
     'patient:view', 'patient:edit', 'patient:layer',
-    'plan:view', 'plan:edit',
+    'patient:import', 'patient:export',
+    'patient:family:edit', 'patient:grant',
+    'plan:view', 'plan:edit', 'plan:generate', 'followup:lost:manage',
     'task:view', 'task:exec',
     'metric:view', 'metric:edit',
     'medication:view', 'medication:edit',
@@ -50,11 +52,14 @@ export const ROLE_PERMS = {
     'board:view'
   ],
   ph: [
-    'patient:view',
+    'patient:view', 'patient:edit', 'patient:import', 'patient:export',
+    'patient:family:edit',
+    'plan:generate', 'followup:spec:edit', 'followup:lost:manage',
+    'disease:edit', 'alert:rule:edit',
     'task:view',
     'metric:view', 'metric:edit',
     'alert:view',
-    'edu:view', 'edu:push',
+    'edu:view', 'edu:push', 'edu:material:edit',
     'board:view'
   ]
 }

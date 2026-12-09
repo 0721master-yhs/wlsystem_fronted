@@ -25,16 +25,16 @@ const routes = [
         meta: { title: '随访工作台' }
       },
       {
-        path: 'patients',
-        name: 'patients',
-        component: () => import('@/views/patient/PatientList.vue'),
-        meta: { title: '健康档案' }
-      },
-      {
         path: 'medication',
         name: 'medication',
         component: () => import('@/views/medication/MedicationView.vue'),
         meta: { title: '用药管理' }
+      },
+      {
+        path: 'patients',
+        name: 'patients',
+        component: () => import('@/views/patient/PatientList.vue'),
+        meta: { title: '健康档案' }
       },
       {
         path: 'medication-reminder',
@@ -77,21 +77,32 @@ const routes = [
       {
         path: 'admin',
         name: 'admin',
-        component: placeholder,
+        component: () => import('@/views/admin/UserManage.vue'),
         meta: { title: '用户与角色', roles: ['admin'] }
       },
       {
         path: 'admin/dict',
         name: 'dict',
-        component: placeholder,
+        component: () => import('@/views/admin/DictManage.vue'),
         meta: { title: '数据字典', roles: ['admin'] }
+      },
+      {
+        path: 'admin/disease',
+        name: 'disease',
+        component: () => import('@/views/admin/DiseaseManage.vue'),
+        meta: { title: '病种维护', roles: ['admin', 'ph'] }
       },
       {
         path: 'admin/rule',
         name: 'rule',
         component: placeholder,
         meta: { title: '预警规则', roles: ['admin'] }
->>>>>>> origin/dev
+      },
+      {
+        path: 'admin/audit',
+        name: 'audit',
+        component: () => import('@/views/admin/AuditLog.vue'),
+        meta: { title: '审计日志', roles: ['admin'] }
       }
     ]
   },

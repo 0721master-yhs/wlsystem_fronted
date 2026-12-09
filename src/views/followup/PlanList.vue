@@ -1,7 +1,17 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { generatePlansApi, listPlansApi, listSpecsApi, updateSpecApi } from '@/api/followup'
+import {
+  adjustPlanApi,
+  detectLostApi,
+  generatePlansApi,
+  listLostApi,
+  listPlansApi,
+  listSpecsApi,
+  planChangesApi,
+  recoverLostApi,
+  updateSpecApi
+} from '@/api/followup'
 
 const loading = ref(false)
 const generating = ref(false)
@@ -143,6 +153,116 @@ async function submitEdit() {
   }
 }
 
+// ---------- 失访识别（F3-05） ----------
+const lostVisible = ref(false)
+const lostRows = ref([])
+const lostLoading = ref(false)
+const detecting = ref(false)
+const detectDays = ref(14)
+
+async function openLost() {
+  lostVisible.value = true
+  await loadLost()
+}
+
+async function loadLost() {
+  lostLoading.value = true
+  try {
+    lostRows.value = (await listLostApi()) || []
+  } catch (e) {
+    lostRows.value = []
+  } finally {
+    lostLoading.value = false
+  }
+}
+
+async function runDetect() {
+  detecting.value = true
+  try {
+    const res = await detectLostApi({ days: detectDays.value })
+    ElMessage.success(res.message || '识别完成')
+    await loadLost()
+    await load()
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    detecting.value = false
+  }
+}
+
+async function recover(row) {
+  try {
+    await ElMessageBox.confirm(
+      `确认恢复「${row.patientName}」的随访？患者将回到「在管」，相关计划恢复执行中。`,
+      '恢复随访',
+      { type: 'warning', confirmButtonText: '恢复', cancelButtonText: '取消' }
+    )
+  } catch (e) {
+    return
+  }
+  try {
+    await recoverLostApi(row.patientId)
+    ElMessage.success('已恢复随访')
+    await loadLost()
+    await load()
+  } catch (e) {
+    // 拦截器已提示
+  }
+}
+
+// ---------- 计划调整（F3-04） ----------
+const adjustVisible = ref(false)
+const adjustSaving = ref(false)
+const adjustForm = ref({ planId: null, patientName: '', diseaseName: '', nextDate: '', freqDays: 60, way: '电话随访', reason: '' })
+const adjustChanges = ref([])
+const adjustRules = {
+  reason: [{ required: true, message: '请填写调整原因', trigger: 'blur' }]
+}
+const adjustFormRef = ref()
+
+async function openAdjust(row) {
+  adjustForm.value = {
+    planId: row.id,
+    patientName: row.patientName,
+    diseaseName: row.diseaseName,
+    nextDate: row.nextDate,
+    freqDays: Number(String(row.freqText || '').replace(/\D/g, '')) || 60,
+    way: row.way || '电话随访',
+    reason: ''
+  }
+  adjustChanges.value = []
+  adjustVisible.value = true
+  adjustFormRef.value?.clearValidate?.()
+  try {
+    adjustChanges.value = (await planChangesApi(row.id)) || []
+  } catch (e) {
+    adjustChanges.value = []
+  }
+}
+
+async function submitAdjust() {
+  if (!adjustFormRef.value) return
+  await adjustFormRef.value.validate(async (valid) => {
+    if (!valid) return
+    adjustSaving.value = true
+    try {
+      await adjustPlanApi(adjustForm.value.planId, {
+        nextDate: adjustForm.value.nextDate || null,
+        freqDays: adjustForm.value.freqDays,
+        way: adjustForm.value.way,
+        reason: adjustForm.value.reason.trim()
+      })
+      ElMessage.success('计划已调整，变更已留痕')
+      adjustVisible.value = false
+      await load()
+    } catch (e) {
+      // 拦截器统一提示（如“没有需要调整的内容”）
+    } finally {
+      adjustSaving.value = false
+    }
+  })
+}
+
 onMounted(load)
 </script>
 
@@ -155,6 +275,7 @@ onMounted(load)
     </div>
     <div class="spacer" />
     <button class="btn" @click="openSpecs">随访规范配置</button>
+    <button class="btn" @click="openLost">失访名单</button>
     <button class="btn btn-primary" :loading="generating" @click="generate">生成年度计划</button>
   </div>
 
@@ -195,14 +316,15 @@ onMounted(load)
             <th>下次随访</th>
             <th>责任医生</th>
             <th>状态</th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-if="loading">
-            <td colspan="8" style="text-align: center; padding: 32px; color: var(--c-text-3)">加载中…</td>
+            <td colspan="9" style="text-align: center; padding: 32px; color: var(--c-text-3)">加载中…</td>
           </tr>
           <tr v-else-if="rows.length === 0">
-            <td colspan="8">
+            <td colspan="9">
               <div class="empty">
                 <div class="box">◌</div>
                 <div>还没有随访计划</div>
@@ -222,6 +344,7 @@ onMounted(load)
             </td>
             <td>{{ row.doctorName || '—' }}</td>
             <td>{{ row.status }}</td>
+            <td class="actions"><a href="javascript:void(0)" @click="openAdjust(row)">调整</a></td>
           </tr>
         </tbody>
       </table>
@@ -297,6 +420,124 @@ onMounted(load)
     <template #footer>
       <el-button @click="editVisible = false">取消</el-button>
       <el-button type="primary" :loading="editing" @click="submitEdit">保存</el-button>
+</template>
+  </el-dialog>
+    <!-- 失访名单抽屉 -->
+<el-drawer v-model="lostVisible" title="失访名单（F3-05）" size="760px">
+  <div class="lost-head">
+    <span class="hint">扫描「计划日期已超期且无有效随访」的患者；超期阈值：</span>
+    <el-select v-model="detectDays" style="width: 110px" size="small">
+      <el-option :value="7" label="7 天" />
+      <el-option :value="14" label="14 天（默认）" />
+      <el-option :value="30" label="30 天" />
+    </el-select>
+    <button class="btn btn-sm btn-primary" :disabled="detecting" @click="runDetect">
+      {{ detecting ? '识别中…' : '执行识别' }}
+    </button>
+    <span class="hint" style="margin-left: auto">共 {{ lostRows.length }} 位失访患者</span>
+  </div>
+
+  <div v-if="lostLoading" class="hint">加载中…</div>
+  <div v-else-if="lostRows.length === 0" class="empty-block">
+    暂无失访患者。点「执行识别」，系统会按阈值扫描超期未随访的计划并标记。
+  </div>
+  <table v-else class="table">
+    <thead>
+      <tr>
+        <th>患者</th>
+        <th>病种</th>
+        <th>计划日期</th>
+        <th>超期</th>
+        <th>责任医生</th>
+        <th>团队</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="row in lostRows" :key="row.planId" class="danger-row">
+        <td><b>{{ row.patientName }}</b> <span class="muted">{{ row.patientNo }}</span></td>
+        <td>{{ row.diseaseName || '—' }}</td>
+        <td class="num">{{ row.planDate || '—' }}</td>
+        <td><span class="tag tag-high"><span class="dot" />{{ row.overdueDays }} 天</span></td>
+        <td>{{ row.doctorName || '—' }}</td>
+        <td>{{ row.teamName || '—' }}</td>
+        <td class="actions">
+          <a href="javascript:void(0)" @click="recover(row)">恢复随访</a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</el-drawer>
+
+  <!-- 调整计划（F3-04） -->
+  <el-dialog v-model="adjustVisible" :title="`调整随访计划 · ${adjustForm.patientName} / ${adjustForm.diseaseName || ''}`" width="520px" :close-on-click-modal="false">
+    <el-form ref="adjustFormRef" :model="adjustForm" :rules="adjustRules" label-width="96px">
+      <el-form-item label="下次随访">
+        <el-date-picker v-model="adjustForm.nextDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 100%" />
+      </el-form-item>
+      <el-form-item label="随访间隔">
+        <el-input-number v-model="adjustForm.freqDays" :min="7" :max="365" :step="15" />
+        <span class="hint" style="margin-left: 8px">天</span>
+      </el-form-item>
+      <el-form-item label="随访方式">
+        <el-select v-model="adjustForm.way" style="width: 100%">
+          <el-option v-for="w in wayOptions" :key="w" :label="w" :value="w" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="调整原因" prop="reason">
+        <el-input v-model="adjustForm.reason" type="textarea" :rows="2" maxlength="200" show-word-limit placeholder="必填，如：患者血压波动，提前面访" />
+      </el-form-item>
+    </el-form>
+
+    <div v-if="adjustChanges.length" class="change-box">
+      <div class="change-title">调整记录（最近 {{ adjustChanges.length }} 条）</div>
+      <div v-for="c in adjustChanges.slice(0, 3)" :key="c.id" class="change-row">
+        <span class="muted">{{ c.createdAt }}</span>
+        {{ c.fromFreq }} → {{ c.toFreq }}；{{ c.fromWay }} → {{ c.toWay }}；{{ c.fromDate }} → {{ c.toDate }}
+        <div class="hint">原因：{{ c.reason }}（{{ c.operator }}）</div>
+      </div>
+    </div>
+
+    <template #footer>
+      <el-button @click="adjustVisible = false">取消</el-button>
+      <el-button type="primary" :loading="adjustSaving" @click="submitAdjust">保存调整</el-button>
     </template>
   </el-dialog>
+
 </template>
+
+<style scoped>
+.change-box {
+  border-top: 1px dashed var(--c-border);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+.change-title {
+  font-size: 12.5px;
+  color: var(--c-text-2);
+  margin-bottom: 6px;
+}
+.change-row {
+  font-size: 12px;
+  color: var(--c-text-2);
+  line-height: 1.7;
+  margin-bottom: 6px;
+}
+
+.lost-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.empty-block {
+  border: 1px dashed var(--c-border);
+  border-radius: var(--r-md);
+  padding: 20px;
+  text-align: center;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 1.7;
+  background: var(--c-bg);
+}
+</style>
