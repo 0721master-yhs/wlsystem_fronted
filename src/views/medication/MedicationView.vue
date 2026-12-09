@@ -1,7 +1,10 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createMedication, pageMedications, patientOptions, updateMedication } from '@/api/medication'
+
+const router = useRouter()
 
 /* ---------------- 列表查询 ---------------- */
 const loading = ref(false)
@@ -133,6 +136,10 @@ async function save() {
   }
 }
 
+function goReminder(row) {
+  router.push({ path: '/medication-reminder', query: { patientId: row.patientId } })
+}
+
 onMounted(load)
 </script>
 
@@ -141,7 +148,7 @@ onMounted(load)
     <div>
       <div class="crumb">首页 / 用药管理</div>
       <h1>用药管理</h1>
-      <div class="sub">用药方案登记（F5-01）；提醒设置与依从性分析由后续功能接入，换药停药一律转医生处理。</div>
+      <div class="sub">用药方案登记与提醒设置；依从性分析由后续功能接入，换药停药一律转医生处理。</div>
     </div>
     <div class="spacer" />
   </div>
@@ -188,7 +195,10 @@ onMounted(load)
               </span>
               <span v-else class="tag tag-plain"><span class="dot" />未评估</span>
             </td>
-            <td class="actions"><a href="javascript:void(0)" @click="openEdit(row)">编辑登记</a></td>
+            <td class="actions">
+              <a href="javascript:void(0)" @click="openEdit(row)">编辑登记</a>
+              <a href="javascript:void(0)" @click="goReminder(row)">提醒设置</a>
+            </td>
           </tr>
           <tr v-if="!loading && list.length === 0">
             <td colspan="8" style="text-align:center;color:var(--c-text-3);padding:32px 0">暂无用药记录</td>

@@ -36,6 +36,12 @@ const routes = [
         component: () => import('@/views/patient/PatientList.vue'),
         meta: { title: '健康档案' }
       },
+      {
+        path: 'medication-reminder',
+        name: 'medication-reminder',
+        component: () => import('@/views/medication/ReminderView.vue'),
+        meta: { title: '用药提醒设置' }
+      },
       // ===== 以下为各模块占位路由，meta.roles 用于角色校验 =====
       {
         path: 'metrics',
