@@ -31,7 +31,12 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target: env.VITE_PROXY_TARGET || 'http://localhost:8080',
-          changeOrigin: true
+          changeOrigin: true,
+          // 同源请求（PUT/POST）浏览器会带 Origin: http://127.0.0.1:5173，
+          // 后端 CORS 只放行 localhost:5173，转发前去掉 Origin 避免 403 Invalid CORS request
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))
+          }
         }
       }
     },
