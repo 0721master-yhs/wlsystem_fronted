@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { pageTasks, taskSummary } from '@/api/followupTask'
-import { completeTask, downloadAttachment, listAttachments, taskDetail, uploadAttachment } from '@/api/followupExecute'
+import { completeTask, downloadAttachment, listAttachments, summaryDraft, taskDetail, taskScript, uploadAttachment } from '@/api/followupExecute'
 
 /* ---------------- 统计卡 ---------------- */
 const summary = ref({ pending: 0, todayDue: 0, overdue: 0, finishedThisMonth: 0, pendingReview: 0 })
@@ -118,6 +118,35 @@ const execForm = reactive({
 })
 const execFile = ref(null)
 const execUploading = ref(false)
+const execScript = ref(null)
+const execScriptLoading = ref(false)
+const execDraft = ref(null)
+const execDraftLoading = ref(false)
+
+async function loadScript() {
+  execScriptLoading.value = true
+  try {
+    execScript.value = await taskScript(execDetail.value.task.id)
+  } finally {
+    execScriptLoading.value = false
+  }
+}
+
+async function loadDraft() {
+  execDraftLoading.value = true
+  try {
+    execDraft.value = await summaryDraft(execDetail.value.task.id, { ...execForm })
+    ElMessage.info('摘要草稿已生成，仅供确认参考；未采纳关闭抽屉即丢弃，不会入档')
+  } finally {
+    execDraftLoading.value = false
+  }
+}
+
+/** 采纳草稿：填入随访内容并保留来源标注（TC-F4-05：采纳后才随记录入档） */
+function adoptDraft() {
+  execForm.content = execDraft.value.draftText
+  ElMessage.success('已采纳摘要草稿并填入随访内容，提交后随记录入档')
+}
 
 async function openExecute(row) {
   execDetail.value = null
@@ -130,6 +159,8 @@ async function openExecute(row) {
     nextAdvice: ''
   })
   execFile.value = null
+  execScript.value = null
+  execDraft.value = null
   execVisible.value = true
   execLoading.value = true
   try {
@@ -365,6 +396,20 @@ onMounted(() => {
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-head"><h3>随访话术提纲（F4-04）</h3><div class="spacer" /><button class="btn btn-sm" :disabled="execScriptLoading" @click="loadScript">{{ execScript ? '重新生成' : '生成话术提纲' }}</button></div>
+        <div v-if="execScript" class="card-body" style="padding:10px 12px">
+          <el-input
+            v-model="execScript.scriptText"
+            type="textarea"
+            :rows="8"
+            placeholder="话术提纲可编辑"
+          />
+          <div class="hint" style="margin-top:4px">智能生成 · 可自由编辑，仅作随访辅助，不随记录入档</div>
+        </div>
+        <div v-else-if="execScriptLoading" class="card-body hint">话术提纲生成中…</div>
+      </div>
+
       <div style="display:flex; gap:12px">
         <div class="field" style="flex:1">
           <label>随访方式<span class="req">*</span></label>
@@ -395,6 +440,24 @@ onMounted(() => {
           placeholder="电话沟通要点 / 查体要点与结论（必填）"
         />
       </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-head">
+          <h3>摘要草稿（智能生成）</h3>
+          <div class="spacer" />
+          <button class="btn btn-sm" :disabled="execDraftLoading" @click="loadDraft">{{ execDraft ? '重新生成' : '生成摘要草稿' }}</button>
+        </div>
+        <div v-if="execDraft" class="card-body" style="padding:10px 12px">
+          <div style="white-space:pre-wrap;line-height:1.7">{{ execDraft.draftText }}</div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+            <button class="btn btn-sm btn-primary" @click="adoptDraft">采纳草稿</button>
+            <span class="hint">不采纳直接关闭抽屉即丢弃，草稿不入档、不计入考核</span>
+          </div>
+        </div>
+        <div v-else-if="execDraftLoading" class="card-body hint">摘要草稿生成中…</div>
+        <div v-else class="card-body hint">先填写随访要点后点击生成（建议填好随访方式、依从性与要点）</div>
+      </div>
+
       <div class="field">
         <label>指标摘要</label>
         <input v-model="execForm.metricSummary" class="input" maxlength="128" placeholder="如：血压 135/85 mmHg" />

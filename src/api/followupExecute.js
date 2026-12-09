@@ -22,6 +22,16 @@ export function uploadAttachment(id, file) {
   return request.post(`/followup/tasks/${id}/attachments`, form)
 }
 
+/** 话术提纲生成（F4-04：含上次结论回顾与本次核实项，可编辑） */
+export function taskScript(id) {
+  return request.get(`/followup/tasks/${id}/script`)
+}
+
+/** 摘要草稿生成（F4-04：智能生成仅供参考，不采纳不入档） */
+export function summaryDraft(id, data) {
+  return request.post(`/followup/tasks/${id}/summary-draft`, data)
+}
+
 /** 任务附件列表 */
 export function listAttachments(id) {
   return request.get(`/followup/tasks/${id}/attachments`)
