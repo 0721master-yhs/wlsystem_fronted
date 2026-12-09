@@ -19,3 +19,8 @@ export function calcAdherence(params) {
 export function pageAdherences(params) {
   return request.get('/medication-adherences', { params })
 }
+
+/** 依从性分析（F5-04：规则归纳原因并给出沟通建议，智能生成仅供参考） */
+export function analyzeAdherence(patientId) {
+  return request.get('/medication-adherences/analyze', { params: { patientId } })
+}
