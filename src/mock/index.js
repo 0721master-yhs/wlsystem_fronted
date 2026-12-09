@@ -46,7 +46,7 @@ export const ROLE_PERMS = {
     'patient:view',
     'task:view', 'task:exec',
     'metric:view', 'metric:edit',
-    'medication:view',
+    'medication:view', 'medication:edit',
     'alert:view',
     'edu:view', 'edu:push',
     'board:view'
