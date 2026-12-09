@@ -24,18 +24,25 @@ const menus = [
   },
   {
     group: '系统设置',
-    adminOnly: true,
     items: [
-      { key: 'admin', label: '用户与角色', route: '/admin' },
-      { key: 'dict', label: '数据字典', route: '/admin/dict' },
-      { key: 'rule', label: '预警规则', route: '/admin/rule' }
+      { key: 'admin', label: '用户与角色', route: '/admin', roles: ['admin'] },
+      { key: 'dict', label: '数据字典', route: '/admin/dict', roles: ['admin'] },
+      // 病种是公卫维护的基础数据（公卫要建档、配随访规范），所以不是管理员专属
+      { key: 'disease', label: '病种维护', route: '/admin/disease', roles: ['admin', 'ph'] },
+      { key: 'audit', label: '审计日志', route: '/admin/audit', roles: ['admin'] },
+      { key: 'rule', label: '预警规则', route: '/admin/rule', roles: ['admin'] }
     ]
   }
 ]
 
-// 系统设置仅管理员可见（路由层还有 meta.roles 二次校验）
+// 菜单按角色的可访问范围过滤（路由层 meta.roles 还有二次校验）
 const visibleMenus = computed(() =>
-  userStore.role === 'admin' ? menus : menus.filter((g) => !g.adminOnly)
+  menus
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !i.roles || i.roles.includes(userStore.role))
+    }))
+    .filter((g) => g.items.length > 0)
 )
 
 const activeKey = computed(() => {
