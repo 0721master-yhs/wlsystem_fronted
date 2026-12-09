@@ -275,7 +275,7 @@ onMounted(load)
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
-  color: #4a5a6a;
+  color: var(--c-text-2);
 }
 
 .cell-rule {
@@ -292,7 +292,7 @@ onMounted(load)
 .form-tip {
   margin-top: 4px;
   font-size: 12px;
-  color: #8a97a6;
+  color: var(--c-text-3);
   line-height: 1.4;
 }
 </style>

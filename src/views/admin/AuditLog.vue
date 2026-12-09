@@ -267,6 +267,6 @@ onMounted(load)
 
 <style scoped>
 .err {
-  color: var(--danger, #d9534f);
+  color: var(--c-danger);
 }
 </style>
