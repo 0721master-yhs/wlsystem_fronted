@@ -33,7 +33,8 @@ export const ROLE_PERMS = {
   doctor: [
     'patient:view', 'patient:edit', 'patient:layer',
     'patient:import', 'patient:export',
-    'plan:view', 'plan:edit',
+    'patient:family:edit', 'patient:grant',
+    'plan:view', 'plan:edit', 'plan:generate', 'followup:lost:manage',
     'task:view', 'task:exec',
     'metric:view', 'metric:edit',
     'medication:view', 'medication:edit',
@@ -51,11 +52,14 @@ export const ROLE_PERMS = {
     'board:view'
   ],
   ph: [
-    'patient:view', 'patient:import', 'patient:export',
+    'patient:view', 'patient:edit', 'patient:import', 'patient:export',
+    'patient:family:edit',
+    'plan:generate', 'followup:spec:edit', 'followup:lost:manage',
+    'disease:edit', 'alert:rule:edit',
     'task:view',
     'metric:view', 'metric:edit',
     'alert:view',
-    'edu:view', 'edu:push',
+    'edu:view', 'edu:push', 'edu:material:edit',
     'board:view'
   ]
 }

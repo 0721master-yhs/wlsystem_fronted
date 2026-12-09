@@ -81,6 +81,12 @@ const routes = [
         meta: { title: '数据字典', roles: ['admin'] }
       },
       {
+        path: 'admin/disease',
+        name: 'disease',
+        component: () => import('@/views/admin/DiseaseManage.vue'),
+        meta: { title: '病种维护', roles: ['admin', 'ph'] }
+      },
+      {
         path: 'admin/rule',
         name: 'rule',
         component: placeholder,
