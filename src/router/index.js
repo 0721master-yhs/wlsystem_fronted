@@ -58,7 +58,7 @@ const routes = [
       {
         path: 'alerts',
         name: 'alerts',
-        component: placeholder,
+        component: () => import('@/views/alert/AlertView.vue'),
         meta: { title: '预警干预' }
       },
       {
