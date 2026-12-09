@@ -71,7 +71,7 @@ const routes = [
       {
         path: 'admin',
         name: 'admin',
-        component: placeholder,
+        component: () => import('@/views/admin/UserManage.vue'),
         meta: { title: '用户与角色', roles: ['admin'] }
       },
       {
