@@ -46,7 +46,7 @@ const routes = [
       {
         path: 'metrics',
         name: 'metrics',
-        component: placeholder,
+        component: () => import('@/views/metric/MetricView.vue'),
         meta: { title: '指标记录' }
       },
       {
@@ -64,7 +64,7 @@ const routes = [
       {
         path: 'alerts',
         name: 'alerts',
-        component: placeholder,
+        component: () => import('@/views/alert/AlertView.vue'),
         meta: { title: '预警干预' }
       },
       {
