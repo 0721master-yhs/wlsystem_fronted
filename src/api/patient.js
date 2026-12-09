@@ -1,4 +1,6 @@
+import axios from 'axios'
 import request from '@/utils/request'
+import { getToken } from '@/utils/auth'
 
 /** 分页查询患者档案：{ page, size, keyword, riskLevel, status, doctorId } */
 export function listPatientsApi(params) {
@@ -83,4 +85,59 @@ export function listGrantsApi(id) {
 /** 调阅记录 */
 export function listAccessLogsApi(id) {
   return request.get(`/patients/${id}/access-logs`)
+}
+
+// ---------------- F1-06 导入导出 ----------------
+
+/**
+ * 下载 / 上传都单独处理：模板与导出是二进制流，走统一 request 实例会被
+ * 响应拦截器当成 { code, message, data } 解析而报错。
+ */
+
+/** 下载批量导入模板（CSV） */
+export async function downloadImportTemplateApi() {
+  await download('/patients/import-template', null, '患者导入模板')
+}
+
+/** 批量导入：file 为 el-upload / input[type=file] 拿到的 File */
+export function importPatientsApi(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return request.post('/patients/import', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000
+  })
+}
+
+/** 导出档案明细（按当前筛选条件） */
+export async function exportPatientsApi(params) {
+  await download('/patients/export', params, '患者档案')
+}
+
+/** 导出档案统计报表（团队 × 风险分层） */
+export async function exportSummaryApi() {
+  await download('/patients/export/summary', null, '档案统计')
+}
+
+async function download(path, params, name) {
+  const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
+  const res = await axios.get(baseURL + path, {
+    params: params || undefined,
+    responseType: 'blob',
+    timeout: 30000,
+    headers: { Authorization: `Bearer ${getToken()}` }
+  })
+  const type = res.headers['content-type'] || ''
+  if (!type.includes('csv')) {
+    throw new Error('下载失败：后端返回的不是 CSV')
+  }
+  const blob = new Blob(['\uFEFF', res.data], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
 }

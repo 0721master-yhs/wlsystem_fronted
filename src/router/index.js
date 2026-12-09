@@ -52,7 +52,7 @@ const routes = [
       {
         path: 'plans',
         name: 'plans',
-        component: placeholder,
+        component: () => import('@/views/followup/PlanList.vue'),
         meta: { title: '随访计划' }
       },
       {
@@ -77,20 +77,32 @@ const routes = [
       {
         path: 'admin',
         name: 'admin',
-        component: placeholder,
+        component: () => import('@/views/admin/UserManage.vue'),
         meta: { title: '用户与角色', roles: ['admin'] }
       },
       {
         path: 'admin/dict',
         name: 'dict',
-        component: placeholder,
+        component: () => import('@/views/admin/DictManage.vue'),
         meta: { title: '数据字典', roles: ['admin'] }
+      },
+      {
+        path: 'admin/disease',
+        name: 'disease',
+        component: () => import('@/views/admin/DiseaseManage.vue'),
+        meta: { title: '病种维护', roles: ['admin', 'ph'] }
       },
       {
         path: 'admin/rule',
         name: 'rule',
         component: placeholder,
         meta: { title: '预警规则', roles: ['admin'] }
+      },
+      {
+        path: 'admin/audit',
+        name: 'audit',
+        component: () => import('@/views/admin/AuditLog.vue'),
+        meta: { title: '审计日志', roles: ['admin'] }
       }
     ]
   },

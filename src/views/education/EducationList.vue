@@ -16,6 +16,8 @@ import { useUserStore } from '@/stores/user'
 import MaterialFormDrawer from './MaterialFormDrawer.vue'
 import PushDialog from './PushDialog.vue'
 import EffectDialog from './EffectDialog.vue'
+import AiGeneratePanel from './AiGeneratePanel.vue'
+import PushFeedbackPanel from './PushFeedbackPanel.vue'
 
 const userStore = useUserStore()
 
@@ -233,8 +235,9 @@ onMounted(async () => {
     <StatCard label="宣教后达标率" value="—" unit="%" foot="列表行「效果」查看推送前后对比" />
   </div>
 
-  <div class="card">
-    <div class="filter">
+  <div class="split">
+    <div class="card">
+      <div class="filter">
       <div class="f">
         <label>标题关键字</label>
         <input v-model="query.keyword" class="input" placeholder="支持模糊搜索" @keyup.enter="search" />
@@ -321,6 +324,9 @@ onMounted(async () => {
       <button v-for="p in pageNumbers" :key="p" :class="{ active: p === query.page }" @click="goPage(p)">{{ p }}</button>
       <button :disabled="query.page >= totalPages" @click="goPage(query.page + 1)">›</button>
     </div>
+    </div>
+
+    <AiGeneratePanel @pushed="loadMonthCount" />
   </div>
 
   <MaterialFormDrawer v-model="formVisible" :material="editingRow" @saved="onSaved" />
@@ -328,6 +334,8 @@ onMounted(async () => {
   <PushDialog v-model="pushVisible" :material="pushRow" @pushed="onPushed" />
 
   <EffectDialog v-model="effectVisible" :material="effectRow" />
+
+  <PushFeedbackPanel />
 
   <el-dialog v-model="previewVisible" :title="previewRow?.title" width="640px">
     <div class="preview-meta">

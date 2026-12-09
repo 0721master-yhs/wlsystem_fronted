@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createPatientApi } from '@/api/patient'
 import { listDiseasesApi, listDoctorsApi } from '@/api/meta'
+import { dictOptions, loadDicts } from '@/utils/dict'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false }
@@ -18,6 +19,17 @@ const formRef = ref()
 const saving = ref(false)
 const doctors = ref([])
 const diseases = ref([])
+// 初始分层选项来自数据字典（F1-06），接口不可用时退回固定四项
+const riskOptions = ref([
+  { value: '低危', label: '低危' },
+  { value: '中危', label: '中危' },
+  { value: '高危', label: '高危' },
+  { value: '极高危', label: '极高危' }
+])
+const genderOptions = ref([
+  { value: '男', label: '男' },
+  { value: '女', label: '女' }
+])
 
 const emptyForm = () => ({
   name: '',
@@ -54,6 +66,11 @@ async function loadMeta() {
     doctors.value = []
     diseases.value = []
   }
+  await loadDicts()
+  const risk = dictOptions('risk_level')
+  if (risk.length > 0) riskOptions.value = risk
+  const gender = dictOptions('gender')
+  if (gender.length > 0) genderOptions.value = gender
 }
 
 watch(visible, (open) => {
@@ -108,8 +125,7 @@ defineExpose({ loadMeta })
 
       <el-form-item label="性别" prop="gender">
         <el-radio-group v-model="form.gender">
-          <el-radio value="男">男</el-radio>
-          <el-radio value="女">女</el-radio>
+          <el-radio v-for="g in genderOptions" :key="g.value" :value="g.value">{{ g.label }}</el-radio>
         </el-radio-group>
       </el-form-item>
 
@@ -148,10 +164,7 @@ defineExpose({ loadMeta })
 
       <el-form-item label="初始分层">
         <el-select v-model="form.riskLevel" style="width: 100%">
-          <el-option label="低危" value="低危" />
-          <el-option label="中危" value="中危" />
-          <el-option label="高危" value="高危" />
-          <el-option label="极高危" value="极高危" />
+          <el-option v-for="r in riskOptions" :key="r.value" :label="r.label" :value="r.value" />
         </el-select>
         <div class="hint">分层建议由 F1-03 按指标与并发症给出，此处为建档时的初始值</div>
       </el-form-item>
