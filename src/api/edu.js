@@ -55,6 +55,21 @@ export function pushMonthCountApi() {
   return request.get('/edu/push/month-count')
 }
 
+// ===== F7-02 AI 宣教生成（追加区，契约 §1；mock 集中在 @/mock/f7-02） =====
+import { USE_AI_MOCK, mockGenerateAi, mockApproveAi } from '@/mock/f7-02'
+
+/** 生成个性化宣教：{ patientId, difficulty }，结果落草稿 status=DRAFT */
+export function generateAiApi(data) {
+  if (USE_AI_MOCK) return mockGenerateAi(data)
+  return request.post('/edu/ai-generate', data)
+}
+
+/** 审核通过并推送，返回 { recordId, materialId } */
+export function approveAiApi(aiGenId) {
+  if (USE_AI_MOCK) return mockApproveAi(aiGenId)
+  return request.put(`/edu/ai-generate/${aiGenId}/approve`)
+}
+
 /** 宣教效果评估（F7-05）：以最早推送时间为锚点，输出推送前后各 3 个月达标率与差值 */
 export function materialEffectApi(materialId) {
   return request.get('/edu/effect', { params: { materialId } })
