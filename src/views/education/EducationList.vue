@@ -16,6 +16,7 @@ import { useUserStore } from '@/stores/user'
 import MaterialFormDrawer from './MaterialFormDrawer.vue'
 import PushDialog from './PushDialog.vue'
 import EffectDialog from './EffectDialog.vue'
+import PushFeedbackPanel from './PushFeedbackPanel.vue'
 
 const userStore = useUserStore()
 
@@ -328,6 +329,8 @@ onMounted(async () => {
   <PushDialog v-model="pushVisible" :material="pushRow" @pushed="onPushed" />
 
   <EffectDialog v-model="effectVisible" :material="effectRow" />
+
+  <PushFeedbackPanel />
 
   <el-dialog v-model="previewVisible" :title="previewRow?.title" width="640px">
     <div class="preview-meta">
