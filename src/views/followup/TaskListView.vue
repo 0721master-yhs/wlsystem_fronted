@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { pageTasks, recordReviewList, reviewRecord, taskSummary } from '@/api/followupTask'
+import { generateTasksApi } from '@/api/followup'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
@@ -298,6 +299,34 @@ onMounted(() => {
   load()
   loadReviews()
 })
+
+const generating = ref(false)
+
+/** 按到期计划生成今日任务（F4 与 F3-02 衔接） */
+async function generateTasks() {
+  try {
+    await ElMessageBox.confirm(
+      '将扫描「执行中」且下次随访日期已到期（含未来 30 天）的计划，为每条计划生成一条随访任务；同一计划同一天不会重复生成。',
+      '生成随访任务',
+      { type: 'warning', confirmButtonText: '开始生成', cancelButtonText: '取消' }
+    )
+  } catch (e) {
+    return
+  }
+  generating.value = true
+  try {
+    const res = await generateTasksApi({ days: 30 })
+    ElMessage.success(res.message || '生成完成')
+    await load()
+    await loadSummary()
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    generating.value = false
+  }
+}
+
+
 </script>
 
 <template>
@@ -310,6 +339,9 @@ onMounted(() => {
       </div>
     </div>
     <div class="spacer" />
+    <button class="btn" :disabled="generating" @click="generateTasks">
+      {{ generating ? '生成中…' : '生成到期任务' }}
+    </button>
   </div>
 
   <div class="grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 16px">

@@ -49,3 +49,8 @@ export function planChangesApi(planId) {
 export function planSuggestionApi(params) {
   return request.get('/followup/plans/suggestion', { params })
 }
+
+/** 按到期计划生成随访任务：{ days } */
+export function generateTasksApi(params) {
+  return request.post('/followup/tasks/generate', null, { params })
+}
