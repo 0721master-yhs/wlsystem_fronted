@@ -44,3 +44,8 @@ export function adjustPlanApi(planId, data) {
 export function planChangesApi(planId) {
   return request.get(`/followup/plans/${planId}/changes`)
 }
+
+/** 随访计划建议（F3-03）：{ patientId, diseaseId } */
+export function planSuggestionApi(params) {
+  return request.get('/followup/plans/suggestion', { params })
+}

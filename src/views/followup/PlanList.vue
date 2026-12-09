@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   adjustPlanApi,
+  planSuggestionApi,
   detectLostApi,
   generatePlansApi,
   listLostApi,
@@ -263,6 +264,47 @@ async function submitAdjust() {
   })
 }
 
+// ---------- 计划建议（F3-03） ----------
+const suggestVisible = ref(false)
+const suggestLoading = ref(false)
+const applying = ref(false)
+const suggestion = ref(null)
+const suggestRow = ref(null)
+
+async function openSuggest(row) {
+  suggestRow.value = row
+  suggestion.value = null
+  suggestVisible.value = true
+  suggestLoading.value = true
+  try {
+    suggestion.value = await planSuggestionApi({ patientId: row.patientId, diseaseId: row.diseaseId })
+  } catch (e) {
+    suggestion.value = null
+  } finally {
+    suggestLoading.value = false
+  }
+}
+
+async function applySuggestion() {
+  if (!suggestion.value || !suggestRow.value) return
+  applying.value = true
+  try {
+    await adjustPlanApi(suggestRow.value.id, {
+      nextDate: suggestion.value.suggestedDate,
+      freqDays: suggestion.value.suggestedFreqDays,
+      way: suggestion.value.suggestedWay,
+      reason: '采纳系统建议（F3-03 规则版）：' + suggestion.value.summary
+    })
+    ElMessage.success('已采纳建议并调整计划')
+    suggestVisible.value = false
+    await load()
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    applying.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -344,7 +386,10 @@ onMounted(load)
             </td>
             <td>{{ row.doctorName || '—' }}</td>
             <td>{{ row.status }}</td>
-            <td class="actions"><a href="javascript:void(0)" @click="openAdjust(row)">调整</a></td>
+            <td class="actions">
+              <a href="javascript:void(0)" @click="openSuggest(row)">建议</a>
+              <a href="javascript:void(0)" @click="openAdjust(row)">调整</a>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -504,9 +549,63 @@ onMounted(load)
     </template>
   </el-dialog>
 
+  <!-- 计划建议（F3-03） -->
+  <el-dialog v-model="suggestVisible" :title="`随访计划建议 · ${suggestRow?.patientName || ''} / ${suggestRow?.diseaseName || ''}`" width="620px">
+    <div v-if="suggestLoading" class="hint">分析中…</div>
+    <div v-else-if="!suggestion" class="hint">暂时无法生成建议</div>
+    <div v-else>
+      <div class="suggest-head">
+        <span class="tag" :class="suggestion.priority === '高' ? 'tag-high' : (suggestion.priority === '中' ? 'tag-mid' : 'tag-low')">
+          <span class="dot" />优先级 {{ suggestion.priority }}
+        </span>
+        <span class="hint">基线 {{ suggestion.baseFreqDays }} 天 → 建议 {{ suggestion.suggestedFreqDays }} 天 · {{ suggestion.suggestedWay }} · {{ suggestion.suggestedDate }}</span>
+      </div>
+      <div class="suggest-summary">{{ suggestion.summary }}</div>
+
+      <table class="table" style="margin-top: 10px">
+        <thead>
+          <tr><th>依据</th><th>影响</th><th>间隔</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="f in suggestion.factors" :key="f.name">
+            <td>{{ f.name }}</td>
+            <td>
+              <span class="tag" :class="f.impact === '收紧' ? 'tag-high' : 'tag-plain'">
+                <span class="dot" />{{ f.impact }}
+              </span>
+            </td>
+            <td class="num">{{ f.freqAfter }} 天</td>
+            <td class="hint">{{ f.detail }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="hint" style="margin-top: 8px">
+        规则版建议（{{ suggestion.ruleVersion }}），仅供参考；采纳后按 F3-04 调整并留痕，AI 大模型接入后自动升级为智能建议。
+      </div>
+    </div>
+    <template #footer>
+      <el-button @click="suggestVisible = false">关闭</el-button>
+      <el-button type="primary" :loading="applying" :disabled="!suggestion" @click="applySuggestion">采纳建议</el-button>
+    </template>
+  </el-dialog>
+
 </template>
 
 <style scoped>
+.suggest-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.suggest-summary {
+  background: var(--c-primary-50);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--c-text-1);
+}
+
 .change-box {
   border-top: 1px dashed var(--c-border);
   margin-top: 4px;
