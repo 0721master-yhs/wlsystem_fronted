@@ -10,7 +10,6 @@ const userStore = useUserStore()
 
 const formRef = ref()
 const loading = ref(false)
-const captcha = ref('')
 const form = reactive({
   username: 'admin',
   password: '123456'
@@ -54,17 +53,10 @@ async function submit() {
 
         <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
           <el-form-item label="账号" prop="username">
-            <el-input v-model="form.username" placeholder="工号 / 手机号" clearable />
+            <el-input v-model="form.username" placeholder="登录账号" clearable />
           </el-form-item>
           <el-form-item label="密码" prop="password">
             <el-input v-model="form.password" type="password" show-password placeholder="请输入密码" />
-          </el-form-item>
-          <el-form-item label="验证码">
-            <div style="display: flex; gap: 10px; width: 100%">
-              <el-input v-model="captcha" placeholder="请输入验证码" />
-              <div class="captcha">7K3M</div>
-            </div>
-            <div class="hint">连续 5 次失败将锁定账号 30 分钟</div>
           </el-form-item>
           <el-button type="primary" :loading="loading" style="width: 100%; height: 38px" @click="submit">
             登 录
@@ -98,17 +90,5 @@ async function submit() {
   border-radius: 14px;
   box-shadow: 0 18px 50px rgba(16, 24, 40, 0.14);
   padding: 28px;
-}
-.captcha {
-  width: 96px;
-  height: 32px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  display: grid;
-  place-items: center;
-  letter-spacing: 3px;
-  color: var(--c-primary);
-  font-weight: 700;
-  flex: 0 0 96px;
 }
 </style>

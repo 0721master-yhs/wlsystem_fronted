@@ -51,7 +51,8 @@ service.interceptors.response.use(
       ElMessage.error('登录已过期，请重新登录')
       goLogin()
     } else if (status === 403) {
-      ElMessage.error('无权限访问该资源')
+      // 403 同时用于「角色无权限」和「跨团队需授权」，优先展示后端给的具体原因
+      ElMessage.error(message || '无权限访问该资源')
     } else if (status === 404) {
       ElMessage.error('接口不存在，请检查后端是否启动')
     } else if (message) {
