@@ -47,14 +47,15 @@ watch(visible, (v) => {
 
 const diffText = computed(() => {
   const e = effect.value
-  if (!e) return ''
+  if (!e || e.diff === null || e.diff === undefined) return '—'
   const d = Number(e.diff)
   return `${d > 0 ? '+' : ''}${d}`
 })
 
 const diffClass = computed(() => {
-  const d = Number(effect.value?.diff)
-  if (Number.isNaN(d)) return 'tag-plain'
+  const e = effect.value
+  if (!e || e.diff === null || e.diff === undefined) return 'tag-plain'
+  const d = Number(e.diff)
   return d > 0 ? 'tag-low' : d < 0 ? 'tag-high' : 'tag-plain'
 })
 
@@ -65,11 +66,13 @@ const rangeNote = computed(() => {
   return `对比区间：推送前 ${e.before.start} ~ ${e.before.end} vs 推送后 ${e.after.start} ~ ${e.after.end}（前后各 3 个月）`
 })
 
+const rateText = (rate) => (rate === null || rate === undefined ? '—' : rate)
+
 const chartOption = computed(() => {
   const e = effect.value
   if (!e) return null
   return {
-    tooltip: { trigger: 'axis', valueFormatter: (v) => `${v}%` },
+    tooltip: { trigger: 'axis', valueFormatter: (v) => (v === null || v === undefined ? '无数据' : `${v}%`) },
     grid: { left: 44, right: 16, top: 36, bottom: 28 },
     xAxis: { type: 'category', data: ['推送前', '推送后'] },
     yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
@@ -79,7 +82,7 @@ const chartOption = computed(() => {
         type: 'bar',
         barWidth: 72,
         data: [e.before.rate, e.after.rate],
-        label: { show: true, position: 'top', formatter: '{c}%' }
+        label: { show: true, position: 'top', formatter: (p) => (p.value === null || p.value === undefined ? '无数据' : `${p.value}%`) }
       }
     ]
   }
@@ -97,10 +100,10 @@ const isMock = computed(() => effect.value?.source === 'MOCK')
     <div v-loading="loading" style="min-height: 220px">
       <template v-if="effect">
         <div class="grid g2">
-          <StatCard label="推送前达标率" :value="effect.before.rate" unit="%"
-                    :foot="`${effect.before.start} ~ ${effect.before.end} · 样本 ${effect.before.sample} 人`" />
-          <StatCard label="推送后达标率" :value="effect.after.rate" unit="%"
-                    :foot="`${effect.after.start} ~ ${effect.after.end} · 样本 ${effect.after.sample} 人`" />
+          <StatCard label="推送前达标率" :value="rateText(effect.before.rate)" unit="%"
+                    :foot="`${effect.before.start} ~ ${effect.before.end} · 样本 ${effect.before.sample ?? '—'} 条记录`" />
+          <StatCard label="推送后达标率" :value="rateText(effect.after.rate)" unit="%"
+                    :foot="`${effect.after.start} ~ ${effect.after.end} · 样本 ${effect.after.sample ?? '—'} 条记录`" />
         </div>
 
         <div class="diff-row">
