@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { dictOptions, loadDicts } from '@/utils/dict'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   adjustPlanApi,
@@ -49,7 +50,12 @@ const specLoading = ref(false)
 const editVisible = ref(false)
 const editing = ref(false)
 const editForm = ref({ id: null, diseaseName: '', riskLevel: '', freqDays: 60, way: '电话随访', items: '', enabled: 1 })
-const wayOptions = ['门诊随访', '电话随访', '上门随访', '集中随访']
+const FALLBACK_WAYS = ['门诊随访', '电话随访', '上门随访', '集中随访']
+const wayOptions = ref([...FALLBACK_WAYS])
+loadDicts().then(() => {
+  const opts = dictOptions('followup_way').map((o) => o.value)
+  if (opts.length) wayOptions.value = opts
+})
 
 async function load() {
   loading.value = true

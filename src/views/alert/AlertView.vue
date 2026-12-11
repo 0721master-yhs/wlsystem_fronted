@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { dictOptions, loadDicts } from '@/utils/dict'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ChartBox from '@/components/ChartBox.vue'
@@ -63,7 +64,12 @@ const ruleForm = reactive({
   windowDays: 1
 })
 
-const levelOptions = ['一般', '较重', '紧急']
+const FALLBACK_LEVELS = ['一般', '较重', '紧急']
+const levelOptions = ref([...FALLBACK_LEVELS])
+loadDicts().then(() => {
+  const opts = dictOptions('alert_level').map((o) => o.value)
+  if (opts.length) levelOptions.value = opts
+})
 const statusOptions = ['待处置', '处置中', '已闭环']
 
 function levelTag(levelValue) {
