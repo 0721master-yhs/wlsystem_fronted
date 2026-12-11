@@ -17,6 +17,7 @@ import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
 const canHandle = computed(() => userStore.hasPerm('alert:handle'))
+const canRule = computed(() => userStore.hasPerm('alert:rule:edit'))
 
 const route = useRoute()
 const tab = ref(route.query.tab === 'rules' ? 'rules' : 'list')
@@ -416,7 +417,7 @@ onMounted(() => {
               <td><span class="tag" :class="levelTag(row.level)">{{ row.level }}</span></td>
               <td class="num">{{ row.windowDays }}</td>
               <td><span class="tag tag-low">{{ row.status }}</span></td>
-              <td class="actions"><a href="javascript:void(0)" @click="openRule(row)">编辑</a></td>
+              <td class="actions"><a v-if="canRule" href="javascript:void(0)" @click="openRule(row)">编辑</a><span v-else class="muted">只读</span></td>
             </tr>
             <tr v-if="!rules.length">
               <td colspan="8"><div class="empty"><div class="box">∅</div>暂无预警规则</div></td>
