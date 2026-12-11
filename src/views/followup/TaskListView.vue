@@ -12,7 +12,7 @@ import { completeTask, downloadAttachment, listAttachments, summaryDraft, taskDe
 const summary = ref({ pending: 0, todayDue: 0, overdue: 0, finishedThisMonth: 0, pendingReview: 0 })
 
 async function loadSummary() {
-  summary.value = (await taskSummary()) || summary.value
+  summary.value = (await taskSummary({ mine: query.mine || undefined })) || summary.value
 }
 
 /* ---------------- 列表（tabs + 筛选） ---------------- */
@@ -28,7 +28,7 @@ const activeTab = ref('pending')
 const loading = ref(false)
 const total = ref(0)
 const list = ref([])
-const query = reactive({ riskLevel: '', way: '', executorId: '', keyword: '', page: 1, size: 10 })
+const query = reactive({ riskLevel: '', way: '', executorId: '', mine: false, keyword: '', page: 1, size: 10 })
 
 const riskTags = { 低危: 'tag-low', 中危: 'tag-mid', 高危: 'tag-high', 极高危: 'tag-critical' }
 
@@ -42,6 +42,7 @@ async function load() {
       riskLevel: query.riskLevel || undefined,
       way: query.way || undefined,
       executorId: query.executorId || undefined,
+      mine: query.mine || undefined,
       keyword: query.keyword || undefined,
       page: query.page,
       size: query.size
@@ -67,12 +68,14 @@ function switchTab(key) {
 function search() {
   query.page = 1
   load()
+  loadSummary()
 }
 
 function reset() {
   query.riskLevel = ''
   query.way = ''
   query.executorId = ''
+  query.mine = false
   query.keyword = ''
   query.page = 1
   load()
@@ -401,6 +404,13 @@ async function generateTasks() {
       <div class="f">
         <label>患者</label>
         <input v-model="query.keyword" class="input" placeholder="姓名 / 档案号" @keyup.enter="search" />
+      </div>
+      <div class="f">
+        <label>数据范围</label>
+        <label class="check">
+          <input v-model="query.mine" type="checkbox" @change="search" />
+          只看我的
+        </label>
       </div>
       <div class="spacer" />
       <button class="btn" @click="reset">重置</button>
