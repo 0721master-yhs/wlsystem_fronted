@@ -10,9 +10,9 @@ export function pageTasks(params) {
   return request.get('/followup/tasks', { params })
 }
 
-/** 任务统计（待执行/今日到期/逾期/本月已完成） */
-export function taskSummary() {
-  return request.get('/followup/tasks/summary')
+/** 任务统计（待执行/今日到期/逾期/本月已完成）；mine=true 只统计本人 */
+export function taskSummary(params) {
+  return request.get('/followup/tasks/summary', { params })
 }
 
 /** 随访记录复核列表（F4-05：近 30 天记录 + 完整率 + 最新复核状态） */
