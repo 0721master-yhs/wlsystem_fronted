@@ -10,6 +10,7 @@ import {
   listPatientsApi
 } from '@/api/patient'
 import { dictOptions, loadDicts } from '@/utils/dict'
+import { initiateFollowupApi } from '@/api/followupTask'
 import PatientFormDrawer from './PatientFormDrawer.vue'
 import PatientDetailDrawer from './PatientDetailDrawer.vue'
 
@@ -214,6 +215,26 @@ function openEdit(row) {
   formVisible.value = true
 }
 
+/** 档案列表 → 发起随访：为患者生成今日待执行任务，并跳到随访任务页（按该患者筛选） */
+async function initiateFollowup(row) {
+  try {
+    await ElMessageBox.confirm(
+      `将为患者 ${row.name}（${row.patientNo}）发起一次随访，生成今日待执行的随访任务；若已有待执行任务会直接定位。`,
+      '发起随访',
+      { confirmButtonText: '发起随访', cancelButtonText: '取消', type: 'info' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const data = await initiateFollowupApi(row.id)
+    ElMessage.success(data.message || '已发起随访')
+    router.push({ path: '/tasks', query: { keyword: row.patientNo } })
+  } catch (e) {
+    // 统一错误提示已由 axios 拦截器处理
+  }
+}
+
 function onCreated(data) {
   ElMessage.success(`已建档：${data.name}（${data.patientNo}）`)
   editId.value = null
@@ -324,7 +345,7 @@ onMounted(() => {
             <td><span class="tag" :class="statusClass(row.status)"><span class="dot" />{{ row.status }}</span></td>
             <td class="actions">
               <a href="javascript:void(0)" @click="openDetail(row)">详情</a>
-              <a href="javascript:void(0)" @click="notReady('发起随访')">随访</a>
+              <a v-perm="'task:exec'" href="javascript:void(0)" @click="initiateFollowup(row)">随访</a>
               <a v-perm="'patient:edit'" href="javascript:void(0)" @click="openEdit(row)">编辑</a>
             </td>
           </tr>
