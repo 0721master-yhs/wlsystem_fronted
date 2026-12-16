@@ -18,6 +18,11 @@
 }
 html[data-font="lg"]{ --fs-base:15.5px; }
 html[data-font="xl"]{ --fs-base:17px; }
+/* 页面绝大多数组件用的是固定 px 字号，只改 --fs-base 看不出来；
+   这里整体缩放，让 A / A+ / A++ 真正改变阅读大小 */
+html[data-font="base"]{ zoom:1; }
+html[data-font="lg"]{ zoom:1.1; }
+html[data-font="xl"]{ zoom:1.22; }
 
 *{ box-sizing:border-box; }
 html,body{ margin:0; padding:0; }

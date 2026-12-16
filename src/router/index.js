@@ -4,7 +4,6 @@ import { getToken, clearToken } from '@/utils/auth'
 import { useUserStore } from '@/stores/user'
 
 /** 未开发模块的占位页：负责人交付后替换为真实页面组件 */
-const placeholder = () => import('@/components/PagePlaceholder.vue')
 
 const routes = [
   {
@@ -93,9 +92,10 @@ const routes = [
         meta: { title: '病种维护', roles: ['admin', 'ph'] }
       },
       {
+        // 预警规则已合并到「预警干预」页的规则 Tab，这里只保留入口做重定向
         path: 'admin/rule',
         name: 'rule',
-        component: placeholder,
+        redirect: { path: '/alerts', query: { tab: 'rules' } },
         meta: { title: '预警规则', roles: ['admin'] }
       },
       {

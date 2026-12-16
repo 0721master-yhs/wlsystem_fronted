@@ -24,3 +24,8 @@ export function recordReviewList() {
 export function reviewRecord(recordId, data) {
   return request.post(`/followup/records/${recordId}/review`, data)
 }
+
+/** 为患者发起随访：生成今日待执行任务（若已有待执行任务则返回该任务） */
+export function initiateFollowupApi(patientId) {
+  return request.post('/followup/tasks/initiate', null, { params: { patientId } })
+}

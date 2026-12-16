@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -10,6 +10,7 @@ import {
   listPatientsApi
 } from '@/api/patient'
 import { dictOptions, loadDicts } from '@/utils/dict'
+import { initiateFollowupApi } from '@/api/followupTask'
 import PatientFormDrawer from './PatientFormDrawer.vue'
 import PatientDetailDrawer from './PatientDetailDrawer.vue'
 
@@ -18,6 +19,7 @@ const router = useRouter()
 const formVisible = ref(false)
 const detailVisible = ref(false)
 const detailId = ref(null)
+const editId = ref(null)
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
@@ -204,16 +206,52 @@ function openDetail(row) {
 }
 
 function openCreate() {
+  editId.value = null
   formVisible.value = true
+}
+
+function openEdit(row) {
+  editId.value = row.id
+  formVisible.value = true
+}
+
+/** 档案列表 → 发起随访：为患者生成今日待执行任务，并跳到随访任务页（按该患者筛选） */
+async function initiateFollowup(row) {
+  try {
+    await ElMessageBox.confirm(
+      `将为患者 ${row.name}（${row.patientNo}）发起一次随访，生成今日待执行的随访任务；若已有待执行任务会直接定位。`,
+      '发起随访',
+      { confirmButtonText: '发起随访', cancelButtonText: '取消', type: 'info' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const data = await initiateFollowupApi(row.id)
+    ElMessage.success(data.message || '已发起随访')
+    router.push({ path: '/tasks', query: { keyword: row.patientNo } })
+  } catch (e) {
+    // 统一错误提示已由 axios 拦截器处理
+  }
 }
 
 function onCreated(data) {
   ElMessage.success(`已建档：${data.name}（${data.patientNo}）`)
+  editId.value = null
   query.value.page = 1
   load()
 }
 
+function onUpdated(data) {
+  ElMessage.success(`档案已保存：${data.name}（${data.patientNo}）`)
+  editId.value = null
+  load()
+}
+
 onMounted(() => {
+  if (route.query.keyword) {
+    query.value.keyword = String(route.query.keyword)
+  }
   load()
   loadDictOptions()
   if (route.query.new === '1') {
@@ -222,6 +260,15 @@ onMounted(() => {
   if (route.query.detail) {
     detailId.value = Number(route.query.detail)
     detailVisible.value = true
+  }
+})
+
+// 顶部搜索框在本页再次搜索时，URL 变了但组件不重建，这里监听并重新加载
+watch(() => route.query.keyword, (kw) => {
+  if (kw !== undefined) {
+    query.value.keyword = String(kw || '')
+    query.value.page = 1
+    load()
   }
 })
 </script>
@@ -310,8 +357,8 @@ onMounted(() => {
             <td><span class="tag" :class="statusClass(row.status)"><span class="dot" />{{ row.status }}</span></td>
             <td class="actions">
               <a href="javascript:void(0)" @click="openDetail(row)">详情</a>
-              <a href="javascript:void(0)" @click="notReady('发起随访')">随访</a>
-              <a href="javascript:void(0)" @click="notReady('编辑')">编辑</a>
+              <a v-perm="'task:exec'" href="javascript:void(0)" @click="initiateFollowup(row)">随访</a>
+              <a v-perm="'patient:edit'" href="javascript:void(0)" @click="openEdit(row)">编辑</a>
             </td>
           </tr>
         </tbody>
@@ -370,7 +417,7 @@ onMounted(() => {
     </template>
   </el-dialog>
 
-  <PatientFormDrawer v-model="formVisible" @created="onCreated" />
+  <PatientFormDrawer v-model="formVisible" :patient-id="editId" @created="onCreated" @updated="onUpdated" />
   <PatientDetailDrawer v-model="detailVisible" :patient-id="detailId" @changed="load" />
 </template>
 

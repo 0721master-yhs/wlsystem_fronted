@@ -1,11 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { pageTasks, recordReviewList, reviewRecord, taskSummary } from '@/api/followupTask'
 import { generateTasksApi } from '@/api/followup'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
+const route = useRoute()
 import { completeTask, downloadAttachment, listAttachments, summaryDraft, taskDetail, taskScript, uploadAttachment } from '@/api/followupExecute'
 
 /* ---------------- 统计卡 ---------------- */
@@ -298,6 +300,10 @@ async function saveExecute() {
 }
 
 onMounted(() => {
+  // 从健康档案「随访」跳转过来时带 ?keyword=档案号，自动按该患者筛选
+  if (route.query.keyword) {
+    query.keyword = String(route.query.keyword)
+  }
   loadSummary()
   load()
   loadReviews()

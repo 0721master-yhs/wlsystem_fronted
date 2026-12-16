@@ -1,8 +1,10 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import { taskSummary } from '@/api/followupTask'
+import { alertStatisticsApi, pageAlertsApi } from '@/api/alert'
 
 const route = useRoute()
 const router = useRouter()
@@ -48,6 +50,14 @@ const visibleMenus = computed(() =>
 
 const activeKey = computed(() => {
   const items = menus.flatMap((g) => g.items).filter((i) => i.route)
+  // 侧边栏「预警规则」实际打开 /alerts?tab=rules，此时高亮「预警规则」而不是「预警干预」
+  if (
+    route.path === '/alerts' &&
+    route.query.tab === 'rules' &&
+    visibleMenus.value.some((g) => g.items.some((i) => i.key === 'rule'))
+  ) {
+    return 'rule'
+  }
   return (
     items.find((i) => i.route === route.path)?.key || // 精确匹配优先
     items.find((i) => route.path.startsWith(i.route + '/'))?.key || // 子路径（如 /admin/dict）
@@ -57,7 +67,60 @@ const activeKey = computed(() => {
 
 function setFont(size) {
   document.documentElement.setAttribute('data-font', size)
+  try {
+    localStorage.setItem('med_font', size)
+  } catch (e) {
+    // 忽略本地存储不可用
+  }
   ElMessage.success(`字号已切换为 ${size === 'base' ? '标准' : size === 'lg' ? '大' : '特大'}`)
+}
+
+// ---------------- 顶部：搜索与消息提示 ----------------
+const searchText = ref('')
+const bellVisible = ref(false)
+const msgVisible = ref(false)
+const notices = ref({ todayDue: 0, overdue: 0, alertPending: 0, pendingReview: 0, latestAlerts: [] })
+
+const reminderTotal = computed(() =>
+  notices.value.todayDue + notices.value.overdue + notices.value.alertPending + notices.value.pendingReview
+)
+
+async function loadNotices() {
+  const [s, a, al] = await Promise.allSettled([
+    taskSummary(),
+    alertStatisticsApi(),
+    pageAlertsApi({ page: 1, size: 4 })
+  ])
+  const next = { ...notices.value }
+  if (s.status === 'fulfilled' && s.value) {
+    next.todayDue = Number(s.value.todayDue || 0)
+    next.overdue = Number(s.value.overdue || 0)
+    next.pendingReview = Number(s.value.pendingReview || 0)
+  }
+  if (a.status === 'fulfilled' && a.value) {
+    next.alertPending = Math.max(Number(a.value.total || 0) - Number(a.value.closed || 0), 0)
+  }
+  if (al.status === 'fulfilled' && al.value) {
+    next.latestAlerts = al.value.list || []
+  }
+  notices.value = next
+}
+
+function goNotice(path) {
+  bellVisible.value = false
+  msgVisible.value = false
+  router.push(path)
+}
+
+function doSearch() {
+  const kw = searchText.value.trim()
+  router.push({ path: '/patients', query: kw ? { keyword: kw } : {} })
+}
+
+function alertLevelTag(level) {
+  if (level === '紧急') return 'tag-critical'
+  if (level === '较重') return 'tag-high'
+  return 'tag-mid'
 }
 
 function go(item) {
@@ -80,7 +143,17 @@ onMounted(() => {
   if (!userStore.user) {
     userStore.fetchMe().catch(() => {})
   }
+  try {
+    const saved = localStorage.getItem('med_font')
+    if (saved) document.documentElement.setAttribute('data-font', saved)
+  } catch (e) {
+    // 忽略
+  }
+  loadNotices()
 })
+
+// 切换页面后刷新角标（做完随访/处置预警回来能看到数字变化）
+watch(() => route.path, () => loadNotices())
 </script>
 
 <template>
@@ -93,11 +166,63 @@ onMounted(() => {
       </div>
       <div class="grow" />
       <div class="search">
-        <span>⌕</span>
-        <input placeholder="搜索患者姓名 / 档案号 / 手机号" />
+        <span style="cursor: pointer" @click="doSearch">⌕</span>
+        <input
+          v-model="searchText"
+          placeholder="搜索患者姓名 / 档案号，回车查询"
+          @keyup.enter="doSearch"
+        />
       </div>
-      <el-badge is-dot class="icon-btn"><el-icon><Bell /></el-icon></el-badge>
-      <el-badge :value="2" class="icon-btn"><el-icon><Message /></el-icon></el-badge>
+      <el-popover v-model:visible="bellVisible" placement="bottom-end" :width="300" trigger="click" @show="loadNotices">
+        <template #reference>
+          <el-badge :is-dot="reminderTotal > 0" class="icon-btn" style="cursor: pointer">
+            <el-icon><Bell /></el-icon>
+          </el-badge>
+        </template>
+        <div class="notice-panel">
+          <div class="notice-title">
+            <span>待办提醒</span>
+            <span class="notice-more" @click="goNotice('/tasks')">随访任务</span>
+          </div>
+          <div class="notice-row" @click="goNotice('/tasks')">
+            <span>今日到期随访</span><b>{{ notices.todayDue }} 条</b>
+          </div>
+          <div class="notice-row" @click="goNotice('/tasks')">
+            <span>逾期未随访</span><b>{{ notices.overdue }} 条</b>
+          </div>
+          <div class="notice-row" @click="goNotice('/alerts')">
+            <span>待处置预警</span><b>{{ notices.alertPending }} 条</b>
+          </div>
+          <div class="notice-row" @click="goNotice('/tasks')">
+            <span>待复核随访记录</span><b>{{ notices.pendingReview }} 条</b>
+          </div>
+          <div v-if="reminderTotal === 0" class="notice-empty">暂无待办提醒</div>
+        </div>
+      </el-popover>
+
+      <el-popover v-model:visible="msgVisible" placement="bottom-end" :width="320" trigger="click" @show="loadNotices">
+        <template #reference>
+          <el-badge :value="notices.alertPending" :hidden="notices.alertPending === 0" :max="99" class="icon-btn" style="cursor: pointer">
+            <el-icon><Message /></el-icon>
+          </el-badge>
+        </template>
+        <div class="notice-panel">
+          <div class="notice-title">
+            <span>最新预警消息</span>
+            <span class="notice-more" @click="goNotice('/alerts')">查看全部</span>
+          </div>
+          <div v-if="notices.latestAlerts.length === 0" class="notice-empty">暂无新消息</div>
+          <div
+            v-for="a in notices.latestAlerts"
+            :key="a.id"
+            class="notice-row"
+            @click="goNotice('/alerts')"
+          >
+            <span>{{ a.patientName }} · {{ a.alertType }}</span>
+            <span class="tag" :class="alertLevelTag(a.level)"><span class="dot" />{{ a.level }}</span>
+          </div>
+        </div>
+      </el-popover>
       <div class="spec-row" style="gap: 4px">
         <button class="btn btn-sm" @click="setFont('base')">A</button>
         <button class="btn btn-sm" @click="setFont('lg')">A+</button>
@@ -141,3 +266,39 @@ onMounted(() => {
     </main>
   </div>
 </template>
+
+<style scoped>
+.notice-panel {
+  font-size: 13px;
+  color: var(--c-text);
+}
+.notice-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.notice-more {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-primary);
+  cursor: pointer;
+}
+.notice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.notice-row:hover {
+  background: var(--c-bg);
+}
+.notice-empty {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  padding: 8px 0;
+}
+</style>
