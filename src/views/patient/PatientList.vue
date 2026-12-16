@@ -18,6 +18,7 @@ const router = useRouter()
 const formVisible = ref(false)
 const detailVisible = ref(false)
 const detailId = ref(null)
+const editId = ref(null)
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
@@ -204,12 +205,25 @@ function openDetail(row) {
 }
 
 function openCreate() {
+  editId.value = null
+  formVisible.value = true
+}
+
+function openEdit(row) {
+  editId.value = row.id
   formVisible.value = true
 }
 
 function onCreated(data) {
   ElMessage.success(`已建档：${data.name}（${data.patientNo}）`)
+  editId.value = null
   query.value.page = 1
+  load()
+}
+
+function onUpdated(data) {
+  ElMessage.success(`档案已保存：${data.name}（${data.patientNo}）`)
+  editId.value = null
   load()
 }
 
@@ -311,7 +325,7 @@ onMounted(() => {
             <td class="actions">
               <a href="javascript:void(0)" @click="openDetail(row)">详情</a>
               <a href="javascript:void(0)" @click="notReady('发起随访')">随访</a>
-              <a href="javascript:void(0)" @click="notReady('编辑')">编辑</a>
+              <a v-perm="'patient:edit'" href="javascript:void(0)" @click="openEdit(row)">编辑</a>
             </td>
           </tr>
         </tbody>
@@ -370,7 +384,7 @@ onMounted(() => {
     </template>
   </el-dialog>
 
-  <PatientFormDrawer v-model="formVisible" @created="onCreated" />
+  <PatientFormDrawer v-model="formVisible" :patient-id="editId" @created="onCreated" @updated="onUpdated" />
   <PatientDetailDrawer v-model="detailVisible" :patient-id="detailId" @changed="load" />
 </template>
 

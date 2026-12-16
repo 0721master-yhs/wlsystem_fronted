@@ -17,6 +17,11 @@ export function createPatientApi(data) {
   return request.post('/patients', data)
 }
 
+/** 编辑档案：{ name, gender, birthday, address, doctorId, signFlag, diseaseIds }（风险分层走 F1-03 调整） */
+export function updatePatientApi(id, data) {
+  return request.put(`/patients/${id}`, data)
+}
+
 /** 患者已登记病种（F1-02） */
 export function listPatientDiseasesApi(id) {
   return request.get(`/patients/${id}/diseases`)
