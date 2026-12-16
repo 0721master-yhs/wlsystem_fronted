@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -249,6 +249,9 @@ function onUpdated(data) {
 }
 
 onMounted(() => {
+  if (route.query.keyword) {
+    query.value.keyword = String(route.query.keyword)
+  }
   load()
   loadDictOptions()
   if (route.query.new === '1') {
@@ -257,6 +260,15 @@ onMounted(() => {
   if (route.query.detail) {
     detailId.value = Number(route.query.detail)
     detailVisible.value = true
+  }
+})
+
+// 顶部搜索框在本页再次搜索时，URL 变了但组件不重建，这里监听并重新加载
+watch(() => route.query.keyword, (kw) => {
+  if (kw !== undefined) {
+    query.value.keyword = String(kw || '')
+    query.value.page = 1
+    load()
   }
 })
 </script>
