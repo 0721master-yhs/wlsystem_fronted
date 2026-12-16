@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { dictOptions, loadDicts } from '@/utils/dict'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   addPatientDiseaseApi,
@@ -40,7 +41,12 @@ const adjustForm = ref({ riskLevel: '', reason: '' })
 const adjustRules = {
   riskLevel: [{ required: true, message: '请选择分层', trigger: 'change' }]
 }
-const levelOptions = ['低危', '中危', '高危', '极高危']
+const FALLBACK_LEVELS = ['低危', '中危', '高危', '极高危']
+const levelOptions = ref([...FALLBACK_LEVELS])
+loadDicts().then(() => {
+  const opts = dictOptions('risk_level').map((o) => o.value)
+  if (opts.length) levelOptions.value = opts
+})
 
 // 登记病种弹窗
 const addVisible = ref(false)

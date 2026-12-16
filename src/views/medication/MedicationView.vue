@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
+import { dictOptions, loadDicts } from '@/utils/dict'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createMedication, pageMedications, patientOptions, updateMedication } from '@/api/medication'
@@ -24,6 +25,12 @@ const total = ref(0)
 const list = ref([])
 const query = reactive({ keyword: '', adherence: '', page: 1, size: 10 })
 
+const FALLBACK_ADHERENCE = ['规律', '间断', '不服药']
+const adherenceOptions = ref([...FALLBACK_ADHERENCE])
+loadDicts().then(() => {
+  const opts = dictOptions('adherence').map((o) => o.value)
+  if (opts.length) adherenceOptions.value = opts
+})
 const adherenceTags = {
   规律: 'tag-low',
   间断: 'tag-mid',
@@ -253,9 +260,7 @@ onMounted(load)
         <label>依从性</label>
         <select v-model="query.adherence" class="select">
           <option value="">全部</option>
-          <option>规律</option>
-          <option>间断</option>
-          <option>不服药</option>
+          <option v-for="a in adherenceOptions" :key="a">{{ a }}</option>
         </select>
       </div>
       <div class="spacer" />
@@ -360,9 +365,7 @@ onMounted(load)
       <label>依从性</label>
       <select v-model="form.adherenceLevel" class="select">
         <option value="">暂不评估</option>
-        <option>规律</option>
-        <option>间断</option>
-        <option>不服药</option>
+        <option v-for="a in adherenceOptions" :key="a">{{ a }}</option>
       </select>
     </div>
     <div class="hint">涉及换药、停药请转家庭医生处理；结束日期仅在做停药/换药登记时填写。</div>

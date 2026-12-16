@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { dictOptions, loadDicts } from '@/utils/dict'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PatientPicker from '@/components/PatientPicker.vue'
 import ChartBox from '@/components/ChartBox.vue'
@@ -17,7 +18,8 @@ import { useUserStore } from '@/stores/user'
 const userStore = useUserStore()
 const canEdit = computed(() => userStore.hasPerm('metric:edit'))
 
-const METRIC_TYPES = ['血压', '空腹血糖', '餐后血糖', '糖化血红蛋白', '体重', '体重指数', '心率']
+// 兜底常量：字典接口不可用时仍能录入（F1-06 字典被 F2 复用）
+const FALLBACK_METRIC_TYPES = ['血压', '空腹血糖', '餐后血糖', '糖化血红蛋白', '体重', '体重指数', '心率']
 
 const UNIT_MAP = {
   血压: 'mmHg',
@@ -61,7 +63,11 @@ const aiVisible = ref(false)
 const aiLoading = ref(false)
 const aiResult = ref(null)
 
-const metricOptions = METRIC_TYPES
+const metricOptions = ref([...FALLBACK_METRIC_TYPES])
+loadDicts().then(() => {
+  const opts = dictOptions('metric_type').map((o) => o.value)
+  if (opts.length) metricOptions.value = opts
+})
 const focusList = computed(() => compare.value?.focusList || [])
 const isBp = computed(() => metricType.value === '血压')
 
