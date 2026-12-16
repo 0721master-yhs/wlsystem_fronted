@@ -50,6 +50,14 @@ const visibleMenus = computed(() =>
 
 const activeKey = computed(() => {
   const items = menus.flatMap((g) => g.items).filter((i) => i.route)
+  // 侧边栏「预警规则」实际打开 /alerts?tab=rules，此时高亮「预警规则」而不是「预警干预」
+  if (
+    route.path === '/alerts' &&
+    route.query.tab === 'rules' &&
+    visibleMenus.value.some((g) => g.items.some((i) => i.key === 'rule'))
+  ) {
+    return 'rule'
+  }
   return (
     items.find((i) => i.route === route.path)?.key || // 精确匹配优先
     items.find((i) => route.path.startsWith(i.route + '/'))?.key || // 子路径（如 /admin/dict）
