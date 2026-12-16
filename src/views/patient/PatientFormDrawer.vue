@@ -1,22 +1,27 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { createPatientApi } from '@/api/patient'
+import { createPatientApi, getPatientApi, listPatientDiseasesApi, updatePatientApi } from '@/api/patient'
 import { listDiseasesApi, listDoctorsApi } from '@/api/meta'
 import { dictOptions, loadDicts } from '@/utils/dict'
 
 const props = defineProps({
-  modelValue: { type: Boolean, default: false }
+  modelValue: { type: Boolean, default: false },
+  /** 编辑时传患者 ID；为空表示新建 */
+  patientId: { type: [Number, String], default: null }
 })
-const emit = defineEmits(['update:modelValue', 'created'])
+const emit = defineEmits(['update:modelValue', 'created', 'updated'])
 
 const visible = computed({
   get: () => props.modelValue,
   set: (v) => emit('update:modelValue', v)
 })
 
+const isEdit = computed(() => props.patientId !== null && props.patientId !== undefined && props.patientId !== '')
+
 const formRef = ref()
 const saving = ref(false)
+const loadingPatient = ref(false)
 const doctors = ref([])
 const diseases = ref([])
 // 初始分层选项来自数据字典（F1-06），接口不可用时退回固定四项
@@ -73,11 +78,36 @@ async function loadMeta() {
   if (gender.length > 0) genderOptions.value = gender
 }
 
-watch(visible, (open) => {
-  if (open) {
-    Object.assign(form, emptyForm())
-    loadMeta()
-    formRef.value?.clearValidate?.()
+async function loadPatient() {
+  loadingPatient.value = true
+  try {
+    const [p, ds] = await Promise.all([
+      getPatientApi(props.patientId),
+      listPatientDiseasesApi(props.patientId)
+    ])
+    form.name = p.name || ''
+    form.gender = p.gender || '男'
+    form.birthday = p.birthday || ''
+    form.address = p.address || ''
+    form.doctorId = p.doctorId ?? null
+    form.riskLevel = p.riskLevel || '低危'
+    form.signFlag = p.signFlag ?? 1
+    form.diseaseIds = (ds || []).map((d) => d.diseaseId)
+  } catch (e) {
+    // 统一错误提示已由 axios 拦截器处理
+    visible.value = false
+  } finally {
+    loadingPatient.value = false
+  }
+}
+
+watch(visible, async (open) => {
+  if (!open) return
+  Object.assign(form, emptyForm())
+  formRef.value?.clearValidate?.()
+  await loadMeta()
+  if (isEdit.value) {
+    await loadPatient()
   }
 })
 
@@ -93,14 +123,21 @@ async function submit() {
         birthday: form.birthday || null,
         address: form.address.trim(),
         doctorId: form.doctorId,
-        riskLevel: form.riskLevel,
         signFlag: form.signFlag,
         diseaseIds: form.diseaseIds
       }
-      const data = await createPatientApi(payload)
-      ElMessage.success(`建档成功，档案号 ${data.patientNo}`)
-      visible.value = false
-      emit('created', data)
+      if (isEdit.value) {
+        const data = await updatePatientApi(props.patientId, payload)
+        ElMessage.success('档案已保存')
+        visible.value = false
+        emit('updated', data)
+      } else {
+        payload.riskLevel = form.riskLevel
+        const data = await createPatientApi(payload)
+        ElMessage.success(`建档成功，档案号 ${data.patientNo}`)
+        visible.value = false
+        emit('created', data)
+      }
     } catch (e) {
       // 统一错误提示已由 axios 拦截器处理（如“已存在同名同生日的档案”）
     } finally {
@@ -117,8 +154,8 @@ defineExpose({ loadMeta })
 </script>
 
 <template>
-  <el-drawer v-model="visible" title="新建患者档案" size="560px" :close-on-click-modal="false">
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="96px" label-position="right">
+  <el-drawer v-model="visible" :title="isEdit ? '编辑患者档案' : '新建患者档案'" size="560px" :close-on-click-modal="false">
+    <el-form ref="formRef" v-loading="loadingPatient" :model="form" :rules="rules" label-width="96px" label-position="right">
       <el-form-item label="姓名" prop="name">
         <el-input v-model="form.name" maxlength="32" show-word-limit placeholder="请输入患者姓名" />
       </el-form-item>
@@ -162,11 +199,17 @@ defineExpose({ loadMeta })
         <div class="hint">可多选，对应 F1-02 慢病病种登记</div>
       </el-form-item>
 
-      <el-form-item label="初始分层">
+      <el-form-item v-if="!isEdit" label="初始分层">
         <el-select v-model="form.riskLevel" style="width: 100%">
           <el-option v-for="r in riskOptions" :key="r.value" :label="r.label" :value="r.value" />
         </el-select>
         <div class="hint">分层建议由 F1-03 按指标与并发症给出，此处为建档时的初始值</div>
+      </el-form-item>
+      <el-form-item v-else label="风险分层">
+        <span class="tag" :class="form.riskLevel === '极高危' ? 'tag-critical' : form.riskLevel === '高危' ? 'tag-high' : form.riskLevel === '中危' ? 'tag-mid' : 'tag-low'">
+          {{ form.riskLevel }}
+        </span>
+        <div class="hint">风险分层请在档案详情中通过「调整分层」修改（会记录确认原因与操作人）</div>
       </el-form-item>
 
       <el-form-item label="是否签约">
@@ -177,7 +220,9 @@ defineExpose({ loadMeta })
     <template #footer>
       <div style="display: flex; justify-content: flex-end; gap: 8px">
         <el-button @click="close">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submit">保存并建档</el-button>
+        <el-button type="primary" :loading="saving" :disabled="loadingPatient" @click="submit">
+          {{ isEdit ? '保存修改' : '保存并建档' }}
+        </el-button>
       </div>
     </template>
   </el-drawer>
