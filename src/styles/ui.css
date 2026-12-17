@@ -19,10 +19,16 @@
 html[data-font="lg"]{ --fs-base:15.5px; }
 html[data-font="xl"]{ --fs-base:17px; }
 /* 页面绝大多数组件用的是固定 px 字号，只改 --fs-base 看不出来；
-   这里整体缩放，让 A / A+ / A++ 真正改变阅读大小 */
-html[data-font="base"]{ zoom:1; }
-html[data-font="lg"]{ zoom:1.1; }
-html[data-font="xl"]{ zoom:1.22; }
+   这里缩放应用容器，让 A / A+ / A++ 真正改变阅读大小。
+   注意不能缩放 html：Element Plus 的弹层挂载在 body 下，缩放 html 会让
+   popper 的定位坐标被二次放大、下拉框/弹层错位（指标记录页筛选下拉框即为此问题）。 */
+html[data-font="lg"] .app,
+html[data-font="lg"] .login-page{ zoom:1.1; }
+html[data-font="xl"] .app,
+html[data-font="xl"] .login-page{ zoom:1.22; }
+/* 下拉选项弹层挂在 body 下、不随 .app 缩放；只缩放内部列表，定位仍交给外层 popper */
+html[data-font="lg"] .el-popper .el-select-dropdown{ zoom:1.1; }
+html[data-font="xl"] .el-popper .el-select-dropdown{ zoom:1.22; }
 
 *{ box-sizing:border-box; }
 html,body{ margin:0; padding:0; }
