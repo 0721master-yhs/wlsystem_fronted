@@ -264,4 +264,3 @@ table.table{ width:100%; border-collapse:separate; border-spacing:0; font-size:1
 .swatch .c{ height:52px; }
 .swatch .m{ padding:6px 8px; color:var(--c-text-2); }
 .spec-row{ display:flex; gap:var(--sp-4); align-items:center; flex-wrap:wrap; }
-.nav-note{ padding:10px 10px 0; color:var(--c-text-3); font-size:12px; }
