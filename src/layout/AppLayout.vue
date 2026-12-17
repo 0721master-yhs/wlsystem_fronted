@@ -258,7 +258,6 @@ watch(() => route.path, () => loadNotices())
           </a>
         </div>
       </div>
-      <div class="nav-note">各模块页面参照原型实现，共用 styles/ui.css</div>
     </aside>
 
     <main class="content">
